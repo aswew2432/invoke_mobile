@@ -37,7 +37,12 @@ class QueueMonitor(
     private val connected = MutableStateFlow(false)
     private val started = AtomicBoolean(false)
     private var socket: io.socket.client.Socket? = null
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val scope = CoroutineScope(
+        SupervisorJob() + Dispatchers.Main +
+            kotlinx.coroutines.CoroutineExceptionHandler { _, _ ->
+                // Socket event callbacks must never crash the process.
+            }
+    )
     private var busyCheckJob: Job? = null
 
     val isConnected: Boolean get() = connected.value
