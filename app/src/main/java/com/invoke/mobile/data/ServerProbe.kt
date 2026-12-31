@@ -40,7 +40,7 @@ class ServerProbe(private val context: Context?) {
 
     private suspend fun probeInternal(url: ServerUrl, client: OkHttpClient): ProbeResult {
         val request = Request.Builder().url(url.apiUrl("api/v1/auth/status")).get().build()
-        try {
+        return try {
             client.newCall(request).execute().use { response ->
                 when (response.code) {
                     200 -> {

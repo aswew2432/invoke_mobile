@@ -93,7 +93,15 @@ fun InvokeWebView(
     DisposableEffect(server.baseUrl, reloadKey) {
         val sameServer = webView.url != null && webView.url?.startsWith(server.baseUrl) == true
         if (!sameServer || reloadKey == 0) {
-            webView.webViewClient = makeClient(server, onExternalLink, onPageError, onCanGoBack, onHashChanged, uiSettings)
+            webView.webViewClient = makeClient(
+                server,
+                onExternalLink,
+                onPageError,
+                onCanGoBack,
+                onHashChanged,
+                uiSettings,
+                onCertificateError,
+            )
             webView.webChromeClient = makeChromeClient(activity, fileChooserHolder, onProgress)
             webView.loadUrl(server.baseUrl)
         } else {
@@ -169,6 +177,7 @@ private fun makeClient(
     onCanGoBack: (Boolean) -> Unit,
     onHashChanged: (String) -> Unit,
     uiSettings: UiSettings,
+    onCertificateError: (String) -> Unit,
 ): WebViewClient = object : WebViewClient() {
 
     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
