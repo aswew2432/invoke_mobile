@@ -26,13 +26,33 @@ jobs:
         run: ./gradlew --version
 
       - name: Run unit tests
-        run: ./gradlew --no-daemon testDebugUnitTest
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon testDebugUnitTest 2>&1 | tee /tmp/gradle_tests.log
 
       - name: Run lint
-        run: ./gradlew --no-daemon lintDebug
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon lintDebug 2>&1 | tee /tmp/gradle_lint.log
 
       - name: Assemble debug APK
-        run: ./gradlew --no-daemon assembleDebug
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon assembleDebug 2>&1 | tee /tmp/gradle_assemble.log
+
+      - name: Diagnostics on failure
+        if: failure()
+        run: |
+          {
+            echo "### Gradle diagnostics"
+            for f in /tmp/gradle_tests.log /tmp/gradle_lint.log /tmp/gradle_assemble.log; do
+              if [ -f "$f" ]; then
+                echo ""
+                echo "#### tail of $f"
+                'tail' -n 300 "$f"
+              fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4
