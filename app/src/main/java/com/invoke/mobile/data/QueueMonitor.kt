@@ -18,6 +18,9 @@ interface QueueEventListener {
     fun onQueueItemFailed(batchId: String?, itemId: String?, errorMessage: String?)
     fun onQueueBusy()
     fun onConnectionChanged(connected: Boolean)
+
+    /** Fired when the TLS handshake to the server fails (e.g. an untrusted Caddy root CA). */
+    fun onCertificateProblem(detail: String?)
 }
 
 /**
@@ -41,6 +44,21 @@ class QueueMonitor(
 
     fun connect() {
         if (!started.compareAndSet(false, true)) return
+        try {
+            startSocket()
+        } catch (e: Exception) {
+            // Socket creation/option validation must never crash the app.
+            started.set(false)
+            scope.launch {
+                if (com.invoke.mobile.util.CertIssues.isCertificateFailure(e)) {
+                    listener.onCertificateProblem(e.message ?: e.javaClass.simpleName)
+                }
+                listener.onConnectionChanged(false)
+            }
+        }
+    }
+
+    private fun startSocket() {
         val token = tokenProvider()
         val options = io.socket.client.IO.Options().apply {
             path = server.socketPath()
@@ -60,8 +78,15 @@ class QueueMonitor(
         newSocket.on(io.socket.client.Socket.EVENT_DISCONNECT) {
             scope.launch { connected.value = false; listener.onConnectionChanged(false) }
         }
-        newSocket.on(io.socket.client.Socket.EVENT_CONNECT_ERROR) {
-            scope.launch { connected.value = false; listener.onConnectionChanged(false) }
+        newSocket.on(io.socket.client.Socket.EVENT_CONNECT_ERROR) { args ->
+            scope.launch {
+                connected.value = false
+                val error = args.firstOrNull() as? Throwable
+                if (com.invoke.mobile.util.CertIssues.isCertificateFailure(error)) {
+                    listener.onCertificateProblem(error?.message ?: "TLS handshake failed")
+                }
+                listener.onConnectionChanged(false)
+            }
         }
         newSocket.on("queue_item_status_changed") { args -> handleStatusChanged(args) }
         newSocket.on("invocation_started") { scope.launch { listener.onQueueBusy() } }
@@ -70,6 +95,14 @@ class QueueMonitor(
     }
 
     private fun handleStatusChanged(args: Array<Any>) {
+        try {
+            handleStatusChangedInternal(args)
+        } catch (_: Exception) {
+            // Malformed payloads must never crash the app.
+        }
+    }
+
+    private fun handleStatusChangedInternal(args: Array<Any>) {
         val payload = args.firstOrNull() as? JSONObject ?: return
         val status = payload.optString("status")
         val itemId = if (payload.has("item_id") && !payload.isNull("item_id")) payload.optString("item_id") else null

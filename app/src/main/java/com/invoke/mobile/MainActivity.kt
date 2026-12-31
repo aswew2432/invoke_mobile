@@ -118,6 +118,7 @@ class MainActivity : FragmentActivity() {
         val activeProfile by viewModel.activeProfile.collectAsStateWithLifecycle()
         val connection by viewModel.connection.collectAsStateWithLifecycle()
         val demoMode by viewModel.demoMode.collectAsStateWithLifecycle()
+        val certIssue by viewModel.certificateIssue.collectAsStateWithLifecycle()
 
         // Language switching + RTL for the app's own screens.
         val wrappedContext = remember(uiSettings.language) {
@@ -222,6 +223,23 @@ class MainActivity : FragmentActivity() {
                     if (locked) {
                         Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
                             LockScreen(activity = this@MainActivity, onUnlocked = viewModel::unlock)
+                        }
+                    }
+
+                    certIssue?.let { issue ->
+                        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                            com.invoke.mobile.ui.screens.CertificateScreen(
+                                serverName = issue.serverName,
+                                message = issue.message,
+                                onRetry = viewModel::retryCertificateIssue,
+                                onChangeServer = {
+                                    viewModel.dismissCertificateIssue()
+                                    if (activeProfile != null) {
+                                        settingsOpen = false
+                                        serversOpen = true
+                                    }
+                                },
+                            )
                         }
                     }
                 }
