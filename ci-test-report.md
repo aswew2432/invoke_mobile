@@ -11,6 +11,7 @@ xml files: 6
 
 ### TEST-com.invoke.mobile.data.generation.GenerationGraphTest.xml
 - MSG: java.lang.AssertionError
+  AT: at com.invoke.mobile.data.generation.GenerationGraphTest.sdxl graph uses sdxl loaders and style edges without clip_skip(GenerationGraphTest.kt:141)
 
 ### TEST-com.invoke.mobile.util.CertIssuesTest.xml
 - (no failure elements)
@@ -20,7 +21,7 @@ xml files: 6
 
 ### gradle_tests.log tail
 ```
-in/java/com/invoke/mobile/data/SecureStore.kt:41:13 'class EncryptedSharedPreferences : Any, SharedPreferences' is deprecated. Deprecated in Java.
+SecureStore.kt:41:13 'class EncryptedSharedPreferences : Any, SharedPreferences' is deprecated. Deprecated in Java.
 w: file:///home/runner/work/invoke_mobile/invoke_mobile/app/src/main/java/com/invoke/mobile/data/SecureStore.kt:41:40 'enum class PrefKeyEncryptionScheme : Enum<EncryptedSharedPreferences.PrefKeyEncryptionScheme!>' is deprecated. Deprecated in Java.
 w: file:///home/runner/work/invoke_mobile/invoke_mobile/app/src/main/java/com/invoke/mobile/data/SecureStore.kt:42:13 'class EncryptedSharedPreferences : Any, SharedPreferences' is deprecated. Deprecated in Java.
 w: file:///home/runner/work/invoke_mobile/invoke_mobile/app/src/main/java/com/invoke/mobile/data/SecureStore.kt:42:40 'enum class PrefValueEncryptionScheme : Enum<EncryptedSharedPreferences.PrefValueEncryptionScheme!>' is deprecated. Deprecated in Java.
@@ -35,14 +36,14 @@ w: file:///home/runner/work/invoke_mobile/invoke_mobile/app/src/main/java/com/in
 w: file:///home/runner/work/invoke_mobile/invoke_mobile/app/src/main/java/com/invoke/mobile/ui/screens/NativeDashboardScreen.kt:168:43 'val Icons.Filled.ReceiptLong: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ReceiptLong.
 
 > Task :app:compileDebugJavaWithJavac
-> Task :app:bundleDebugClassesToCompileJar
-> Task :app:processDebugJavaRes
 > Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:processDebugJavaRes
+> Task :app:bundleDebugClassesToCompileJar
 > Task :app:compileDebugUnitTestKotlin
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
 
-> Task :app:testDebugUnitTest FAILED
+> Task :app:testDebugUnitTest
 
 GenerationGraphTest > sdxl graph uses sdxl loaders and style edges without clip_skip FAILED
     java.lang.AssertionError
@@ -52,7 +53,9 @@ GenerationGraphTest > sdxl graph uses sdxl loaders and style edges without clip_
         at com.invoke.mobile.data.generation.GenerationGraphTest.sdxl graph uses sdxl loaders and style edges without clip_skip(GenerationGraphTest.kt:141)
 
 82 tests completed, 1 failed
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798748049609.json
+
+> Task :app:testDebugUnitTest FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798748169421.json
 
 FAILURE: Build failed with an exception.
 
@@ -63,7 +66,7 @@ Execution failed for task ':app:testDebugUnitTest'.
 * Try:
 > Run with --scan to get full insights.
 
-BUILD FAILED in 43s
+BUILD FAILED in 50s
 26 actionable tasks: 26 executed
 
 ```
