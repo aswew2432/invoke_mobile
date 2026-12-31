@@ -46,7 +46,8 @@ object Submission {
                 JSONObject().put("field_name", "value").put("node_path", "negative_prompt")
                     .put("items", JSONArray(seeds.map { s.negativePrompt }))
             )
-        val data = JSONArray().put(JSONArray().put(inner))
+        // frontend shape: data[0] IS the run list [seedDatum, promptDatum, negDatum] (promptBatch.ts:290-293)
+        val data = JSONArray().put(inner)
         return data to if (isHeld) iterations else 1
     }
 

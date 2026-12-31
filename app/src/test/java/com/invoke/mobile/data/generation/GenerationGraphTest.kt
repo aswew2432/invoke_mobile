@@ -65,14 +65,16 @@ class GenerationGraphTest {
     private fun vae(base: String): JSONObject = JSONObject()
         .put("key", "vae-$base").put("name", "VAE $base").put("base", base).put("type", "vae")
 
+    /** Outgoing edges of a node as (source field, destination node id) pairs. */
     private fun edgeTargets(g: JSONObject, fromNodeId: String): List<Pair<String, String>> {
         val out = mutableListOf<Pair<String, String>>()
         val edges = g.optJSONArray("edges") ?: JSONArray()
         for (i in 0 until edges.length()) {
             val e = edges.optJSONObject(i) ?: continue
-            if (e.optJSONObject("source")?.optString("node_id") == fromNodeId) {
+            val src = e.optJSONObject("source") ?: continue
+            if (src.optString("node_id") == fromNodeId) {
                 val d = e.optJSONObject("destination")!!
-                out.add(d.optString("field") to d.optString("node_id"))
+                out.add(src.optString("field") to d.optString("node_id"))
             }
         }
         return out
@@ -172,7 +174,7 @@ class GenerationGraphTest {
         assertEquals("vae_loader", node(g, "vae_loader")!!.optString("type"))
         assertTrue(destNodes(g, "vae_loader", "vae").contains("canvas_output"))
         val metadata = nodesByType(g, "core_metadata").single()
-        assertEquals("vae-key-sd-1", metadata.optJSONObject("vae")!!.optString("key"))
+        assertEquals("vae-sd-1", metadata.optJSONObject("vae")!!.optString("key"))
     }
 
     @Test
@@ -660,7 +662,7 @@ class GenerationGraphTest {
         val flux = fallbackCapsFor("flux")
         assertEquals("flow", flux.schedulerSet)
         assertEquals("heun", flux.coerceScheduler("heun"))
-        assertEquals("euler", flux.coerceScheduler("lcm")) // lcm is valid in flow set
+        assertEquals("lcm", flux.coerceScheduler("lcm")) // lcm is valid in the flow set
         assertEquals("euler", flux.coerceScheduler("ddim")) // not in flow set
         val minimax = fallbackCapsFor("minimax-h3-image")
         assertEquals(false, minimax.schedulerApplies)
