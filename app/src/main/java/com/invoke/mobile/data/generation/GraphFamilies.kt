@@ -250,13 +250,14 @@ fun buildSD3Graph(ctx: GraphContext): JSONObject {
     } else modelLoader
     val posCond = g.node("pos_cond", "sd3_text_encoder", fixedId = "pos_cond")
     val negCond = g.node("neg_cond", "sd3_text_encoder", fixedId = "neg_cond")
-    val denoise = g.node("denoise_latents", "sd3_denoise", fixedId = "denoise_latents") {
+        val (dw, dh) = pidDenoiseSize(ctx, "sd-3")
+val denoise = g.node("denoise_latents", "sd3_denoise", fixedId = "denoise_latents") {
         put("cfg_scale", s.cfgScale)
         put("denoising_end", 1.0)
         put("denoising_start", 0.0)
-        put("height", s.height)
+        put("height", dh)
         put("steps", s.steps)
-        put("width", s.width)
+        put("width", dw)
     }
     val output = if (shouldUsePidDecode(ctx, "sd-3")) {
         addPidDecode(g, ctx, "sd-3", denoise, positivePrompt, seed, modelLoader, "vae", false)
@@ -318,14 +319,15 @@ fun buildFluxGraph(ctx: GraphContext): JSONObject {
     } else modelLoader
     val posCond = g.node("pos_cond", "flux_text_encoder", fixedId = "pos_cond")
     val posCondCollect = g.node("pos_cond_collect", "collect", fixedId = "pos_cond_collect")
-    val denoise = g.node("denoise_latents", "flux_denoise", fixedId = "denoise_latents") {
+        val (dw, dh) = pidDenoiseSize(ctx, "flux")
+val denoise = g.node("denoise_latents", "flux_denoise", fixedId = "denoise_latents") {
         put("denoising_end", 1.0)
         put("denoising_start", 0.0)
         put("guidance", s.cfgScale)
-        put("height", s.height)
+        put("height", dh)
         put("num_steps", s.steps)
         put("scheduler", ctx.scheduler)
-        put("width", s.width)
+        put("width", dw)
         val dk = dype.keys()
         while (dk.hasNext()) { val k = dk.next(); put(k, dype.opt(k)) }
     }
@@ -392,15 +394,16 @@ fun buildFlux2Graph(ctx: GraphContext): JSONObject {
     } else modelLoader
     val posCond = g.node("pos_cond", if (isDev) "flux2_dev_text_encoder" else "flux2_klein_text_encoder", fixedId = "pos_cond")
     val posCondCollect = g.node("pos_cond_collect", "collect", fixedId = "pos_cond_collect")
-    val denoise = g.node("denoise_latents", "flux2_denoise", fixedId = "denoise_latents") {
+        val (dw, dh) = pidDenoiseSize(ctx, "flux2")
+val denoise = g.node("denoise_latents", "flux2_denoise", fixedId = "denoise_latents") {
         put("cfg_scale", 1)
         put("denoising_end", 1.0)
         put("denoising_start", 0.0)
         put("guidance", s.cfgScale)
-        put("height", s.height)
+        put("height", dh)
         put("num_steps", s.steps)
         put("scheduler", ctx.scheduler)
-        put("width", s.width)
+        put("width", dw)
     }
     val output = if (shouldUsePidDecode(ctx, "flux2")) {
         addPidDecode(g, ctx, "flux2", denoise, positivePrompt, seed, modelLoader, "vae", false)
@@ -546,11 +549,12 @@ fun buildQwenImageGraph(ctx: GraphContext): JSONObject {
     }
     val posCond = g.node("pos_cond", "qwen_image_text_encoder", fixedId = "pos_cond", fields = encoderFields)
     val negCond = if (useCfg) g.node("neg_cond", "qwen_image_text_encoder", fixedId = "neg_cond", fields = encoderFields) else null
-    val denoise = g.node("denoise_latents", "qwen_image_denoise", fixedId = "denoise_latents") {
+        val (dw, dh) = pidDenoiseSize(ctx, "qwen-image")
+val denoise = g.node("denoise_latents", "qwen_image_denoise", fixedId = "denoise_latents") {
         put("cfg_scale", s.cfgScale)
-        put("height", s.height)
+        put("height", dh)
         put("steps", s.steps)
-        put("width", s.width)
+        put("width", dw)
         if (s.extras.has("qwenImageShift") && !s.extras.isNull("qwenImageShift")) put("shift", s.extras.optDouble("qwenImageShift"))
     }
     val output = if (shouldUsePidDecode(ctx, "qwen-image")) {
@@ -631,14 +635,15 @@ fun buildZImageGraph(ctx: GraphContext): JSONObject {
     val posCondCollect = g.node("pos_cond_collect", "collect", fixedId = "pos_cond_collect")
     val negCond = if (useCfg) g.node("neg_cond", "z_image_text_encoder", fixedId = "neg_cond") else null
     val negCondCollect = if (useCfg) g.node("neg_cond_collect", "collect", fixedId = "neg_cond_collect") else null
-    val denoise = g.node("denoise_latents", "z_image_denoise", fixedId = "denoise_latents") {
+        val (dw, dh) = pidDenoiseSize(ctx, "z-image")
+val denoise = g.node("denoise_latents", "z_image_denoise", fixedId = "denoise_latents") {
         put("denoising_end", 1.0)
         put("denoising_start", 0.0)
         put("guidance_scale", s.cfgScale)
-        put("height", s.height)
+        put("height", dh)
         put("scheduler", ctx.scheduler)
         put("steps", s.steps)
-        put("width", s.width)
+        put("width", dw)
         if (s.extras.has("zImageShift") && !s.extras.isNull("zImageShift")) put("shift", s.extras.optDouble("zImageShift"))
     }
     val output = if (shouldUsePidDecode(ctx, "z-image")) {
@@ -1027,14 +1032,15 @@ fun buildMossImageGraph(ctx: GraphContext): JSONObject {
         put("regions", JSONArray())
         put("width", s.width)
     }
-    val denoise = g.node("denoise_latents", "moss_image_denoise", fixedId = "denoise_latents") {
+        val (dw, dh) = pidDenoiseSize(ctx, "moss-image")
+val denoise = g.node("denoise_latents", "moss_image_denoise", fixedId = "denoise_latents") {
         put("cfg_scale", s.cfgScale)
         put("denoising_end", 1.0)
         put("denoising_start", 0.0)
-        put("height", s.height)
+        put("height", dh)
         put("steps", s.steps)
         put("uncond_skip_layers", JSONArray())
-        put("width", s.width)
+        put("width", dw)
     }
     val output = if (shouldUsePidDecode(ctx, "moss-image")) {
         addPidDecode(g, ctx, "moss-image", denoise, positivePrompt, seed, modelLoader, "vae", false)
@@ -1096,13 +1102,14 @@ fun buildFlux3Graph(ctx: GraphContext): JSONObject {
     }
     val posCond = g.node("pos_cond", "flux3_text_encoder", fixedId = "pos_cond")
     val negCond = if (useCfg) g.node("neg_cond", "flux3_text_encoder", fixedId = "neg_cond") else null
-    val denoise = g.node("denoise_latents", "flux3_denoise", fixedId = "denoise_latents") {
+        val (dw, dh) = pidDenoiseSize(ctx, "flux3")
+val denoise = g.node("denoise_latents", "flux3_denoise", fixedId = "denoise_latents") {
         put("cfg_scale", s.cfgScale)
         put("denoising_end", 1.0)
         put("denoising_start", 0.0)
-        put("height", s.height)
+        put("height", dh)
         put("steps", s.steps)
-        put("width", s.width)
+        put("width", dw)
     }
     val output = if (shouldUsePidDecode(ctx, "flux3")) {
         addPidDecode(g, ctx, "flux3", denoise, positivePrompt, seed, modelLoader, "vae", false)
