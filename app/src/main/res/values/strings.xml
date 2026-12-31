@@ -24,12 +24,6 @@
     <string name="setup_hint_subpath">Subpaths are supported, e.g. https://example.com/invoke/</string>
     <string name="setup_ca_hint">Using a Caddy root CA? Install it in Android\'s CA store; system and user CAs are trusted.</string>
 
-    <!-- Demo mode -->
-    <string name="demo_try">Explore the demo app</string>
-    <string name="demo_hint">No server needed — a bundled mock of the Invoke interface so you can try every shortcut first.</string>
-    <string name="demo_title">Demo (no server)</string>
-    <string name="demo_exit">Exit demo</string>
-
     <!-- Certificate failures -->
     <string name="cert_title">Certificate not trusted</string>
     <string name="cert_body">The app cannot verify %1$s. Its TLS certificate is not issued by an authority your phone trusts — typical for a Caddy or self-signed root CA that is not installed on this device. The app never bypasses certificate errors.</string>

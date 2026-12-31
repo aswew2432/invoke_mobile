@@ -100,11 +100,6 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
     private val _locked = MutableStateFlow(settingsStore.biometricLock)
     val locked: StateFlow<Boolean> = _locked
 
-    private val _demoMode = MutableStateFlow(false)
-
-    /** Demo mode shows a bundled mock of the Invoke UI — no server is contacted. */
-    val demoMode: StateFlow<Boolean> = _demoMode
-
     private val _certificateIssue = MutableStateFlow<CertificateIssue?>(null)
 
     /** Non-null while the "certificate not trusted" screen should be visible. */
@@ -391,14 +386,6 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
     fun reload() {
         _reloadKey.value++
         viewModelScope.launch { _events.emit(ToastEvent.Res(R.string.toast_reloaded)) }
-    }
-
-    fun enterDemo() {
-        _demoMode.value = true
-    }
-
-    fun exitDemo() {
-        _demoMode.value = false
     }
 
     fun navigateToHash(hash: String) {
