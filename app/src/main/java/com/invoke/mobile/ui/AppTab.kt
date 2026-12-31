@@ -7,6 +7,7 @@ package com.invoke.mobile.ui
  */
 enum class AppTab {
     HOME,
+    GENERATE,
     GALLERY,
     QUEUE,
     WEBUI,

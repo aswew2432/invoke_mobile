@@ -19,9 +19,16 @@ interface QueueEventListener {
     fun onQueueBusy()
     fun onConnectionChanged(connected: Boolean)
 
+    /** Live generation progress (socket event `invocation_progress`); percentage is 0..1 or null. */
+    fun onGenerationProgress(batchId: String?, itemId: String?, message: String?, percentage: Double?, previewDataUrl: String?) {}
+
+    /** A decoded output image (socket event `invocation_complete` → result.image.image_name). */
+    fun onGenerationImage(batchId: String?, itemId: String?, imageName: String) {}
+
     /** Fired when the TLS handshake to the server fails (e.g. an untrusted Caddy root CA). */
     fun onCertificateProblem(detail: String?)
 }
+
 
 /**
  * Native Socket.IO client connected to InvokeAI's real event stream:
@@ -96,7 +103,41 @@ class QueueMonitor(
         newSocket.on("queue_item_status_changed") { args -> handleStatusChanged(args) }
         newSocket.on("invocation_started") { scope.launch { listener.onQueueBusy() } }
         newSocket.on("batch_enqueued") { scope.launch { listener.onQueueBusy() } }
+        newSocket.on("invocation_progress") { args -> handleInvocationProgress(args) }
+        newSocket.on("invocation_complete") { args -> handleInvocationComplete(args) }
         newSocket.connect()
+    }
+
+    /** invocation_progress (events_common.py:160): message, percentage 0..1 and a live preview dataURL. */
+    private fun handleInvocationProgress(args: Array<Any>) {
+        try {
+            val payload = args.firstOrNull() as? JSONObject ?: return
+            val batchId = if (payload.has("batch_id") && !payload.isNull("batch_id")) payload.optString("batch_id") else null
+            val itemId = if (payload.has("item_id") && !payload.isNull("item_id")) payload.optString("item_id") else null
+            val message = payload.optString("message")
+            val percentage = if (payload.has("percentage") && !payload.isNull("percentage")) payload.optDouble("percentage") else null
+            val image = payload.optJSONObject("image")
+            val dataUrl = image?.optString("dataURL").takeUnless { it.isNullOrBlank() }
+            scope.launch { listener.onGenerationProgress(batchId, itemId, message, percentage, dataUrl) }
+        } catch (_: Exception) {
+            // Malformed payloads must never crash the app.
+        }
+    }
+
+    /** invocation_complete (events_common.py:234): result.image.image_name for image outputs. */
+    private fun handleInvocationComplete(args: Array<Any>) {
+        try {
+            val payload = args.firstOrNull() as? JSONObject ?: return
+            val batchId = if (payload.has("batch_id") && !payload.isNull("batch_id")) payload.optString("batch_id") else null
+            val itemId = if (payload.has("item_id") && !payload.isNull("item_id")) payload.optString("item_id") else null
+            val result = payload.optJSONObject("result")
+            val imageName = result?.optJSONObject("image")?.optString("image_name")
+            if (!imageName.isNullOrBlank()) {
+                scope.launch { listener.onGenerationImage(batchId, itemId, imageName) }
+            }
+        } catch (_: Exception) {
+            // Malformed payloads must never crash the app.
+        }
     }
 
     private fun handleStatusChanged(args: Array<Any>) {
