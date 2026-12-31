@@ -437,7 +437,7 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
         _certificateIssue.value = null
         launchGuarded {
             val profile = _profiles.value.firstOrNull { it.id == issue.profileId } ?: _activeProfile.value
-            if (profile == null) return@launch
+            if (profile == null) return@launchGuarded
             _connection.value = ConnectionUi.Testing
             when (val result = serverProbe.probeProfile(profile, httpClient.client)) {
                 is ProbeResult.Success -> {
@@ -561,7 +561,7 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
             val parsed = runCatching { org.json.JSONArray(scriptResult) }.getOrNull()
             if (parsed == null || parsed.length() == 0) {
                 emit(ToastEvent.Res(R.string.download_batch_empty))
-                return@launch
+                return@launchGuarded
             }
             var saved = 0
             for (i in 0 until parsed.length()) {
