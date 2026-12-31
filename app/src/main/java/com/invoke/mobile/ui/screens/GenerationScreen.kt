@@ -155,7 +155,7 @@ fun GenerationScreen(viewModel: InvokeViewModel) {
             if (caps.controlKinds.isNotEmpty()) {
                 ControlNetSection(viewModel, state, caps, controller)
             }
-            if (com.invoke.mobile.data.generation.pidDecodeNodeType(sel.base) != null) {
+            if (com.invoke.mobile.data.generation.pidDecodeNodeType(sel.base ?: "") != null) {
                 PidSection(state, controller)
             }
             FamilyExtrasSection(state, caps, controller)
