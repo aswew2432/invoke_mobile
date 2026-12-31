@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountTree
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Brush
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
@@ -74,6 +75,7 @@ import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import com.invoke.mobile.R
 import com.invoke.mobile.ui.InvokeViewModel
 import com.invoke.mobile.ui.components.FileChooserHolder
+import com.invoke.mobile.ui.components.DemoWebView
 import com.invoke.mobile.ui.components.InvokeWebView
 import kotlinx.coroutines.launch
 
@@ -119,6 +121,7 @@ fun HomeScreen(
     viewModel: InvokeViewModel,
     windowSizeClass: WindowSizeClass,
     fullscreen: Boolean,
+    demoMode: Boolean,
     onFullScreenChanged: (Boolean) -> Unit,
     onOpenSettings: () -> Unit,
     onOpenServers: () -> Unit,
@@ -179,7 +182,7 @@ fun HomeScreen(
         if (pendingShares.isNotEmpty()) viewModel.uploadPendingShares()
     }
 
-    if (serverUrl == null || activeProfile == null) {
+    if (!demoMode && (serverUrl == null || activeProfile == null)) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             CircularProgressIndicator()
         }
@@ -234,6 +237,21 @@ fun HomeScreen(
                     Icon(Icons.Filled.Dns, contentDescription = null)
                     Text(stringResource(R.string.nav_profiles), modifier = Modifier.padding(start = 12.dp))
                 }
+                if (demoMode) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                scope.launch { drawerState.close() }
+                                viewModel.exitDemo()
+                            }
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.Close, contentDescription = null)
+                        Text(stringResource(R.string.demo_exit), modifier = Modifier.padding(start = 12.dp))
+                    }
+                }
             }
         },
     ) {
@@ -241,7 +259,12 @@ fun HomeScreen(
             topBar = {
                 if (!fullscreen) {
                     TopAppBar(
-                        title = { Text(activeProfile?.name ?: "", maxLines = 1) },
+                        title = {
+                            Text(
+                                if (demoMode) stringResource(R.string.demo_title) else activeProfile?.name ?: "",
+                                maxLines = 1,
+                            )
+                        },
                         navigationIcon = {
                             IconButton(onClick = { scope.launch { drawerState.open() } }) {
                                 Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.nav_open_drawer))
@@ -319,31 +342,59 @@ fun HomeScreen(
                     .fillMaxSize()
                     .padding(padding),
             ) {
-                InvokeWebView(
-                    activity = activity,
-                    server = serverUrl,
-                    uiSettings = uiSettings,
-                    reloadKey = reloadKey,
-                    pendingRoute = pendingRoute,
-                    pendingShareUrl = pendingShareUrl,
-                    fileChooserHolder = fileChooserHolder,
-                    onRouteApplied = { viewModel.clearPendingRoute() },
-                    onShareUrlApplied = { viewModel.consumeShareUrl() },
-                    onExternalLink = { url ->
-                        runCatching {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                            )
+                if (demoMode) {
+                    DemoWebView(
+                        activity = activity,
+                        pendingRoute = pendingRoute,
+                        fileChooserHolder = fileChooserHolder,
+                        onRouteApplied = { viewModel.clearPendingRoute() },
+                        onProgress = { progress = it },
+                        onCanGoBack = { canGoBack = it },
+                        onHashChanged = { currentHash = it },
+                        onExternalLink = { url ->
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                )
+                            }
+                        },
+                        onSaveBlob = { bytes, mime -> viewModel.saveBlob(bytes, mime) },
+                        onWebViewCreated = { webViewRef = it },
+                    )
+                } else {
+                    val currentServer = serverUrl
+                    if (currentServer == null) {
+                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CircularProgressIndicator()
                         }
-                    },
-                    onProgress = { progress = it },
-                    onPageError = { pageError = it },
-                    onCanGoBack = { canGoBack = it },
-                    onHashChanged = { currentHash = it },
-                    onDownloadRequest = { url -> viewModel.downloadUrl(url) },
-                    onSaveBlob = { bytes, mime -> viewModel.saveBlob(bytes, mime) },
-                    onWebViewCreated = { webViewRef = it },
-                )
+                    } else {
+                        InvokeWebView(
+                            activity = activity,
+                            server = currentServer,
+                            uiSettings = uiSettings,
+                            reloadKey = reloadKey,
+                            pendingRoute = pendingRoute,
+                            pendingShareUrl = pendingShareUrl,
+                            fileChooserHolder = fileChooserHolder,
+                            onRouteApplied = { viewModel.clearPendingRoute() },
+                            onShareUrlApplied = { viewModel.consumeShareUrl() },
+                            onExternalLink = { url ->
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                }
+                            },
+                            onProgress = { progress = it },
+                            onPageError = { pageError = it },
+                            onCanGoBack = { canGoBack = it },
+                            onHashChanged = { currentHash = it },
+                            onDownloadRequest = { url -> viewModel.downloadUrl(url) },
+                            onSaveBlob = { bytes, mime -> viewModel.saveBlob(bytes, mime) },
+                            onWebViewCreated = { webViewRef = it },
+                        )
+                    }
+                }
 
                 if (progress < 100 && pageError == null) {
                     LinearProgressIndicator(

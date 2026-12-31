@@ -47,6 +47,7 @@ fun SetupScreen(
     onDelete: (String) -> Unit,
     onTestAll: () -> Unit,
     onSetAutoSwitch: (Boolean) -> Unit,
+    onTryDemo: () -> Unit,
     onContinue: () -> Unit,
 ) {
     var name by remember { mutableStateOf("") }
@@ -186,6 +187,11 @@ fun SetupScreen(
         ) {
             Text(if (profiles.isEmpty()) stringResource(R.string.setup_test) else stringResource(R.string.setup_add_profile))
         }
+
+        OutlinedButton(onClick = onTryDemo) {
+            Text(stringResource(R.string.demo_try))
+        }
+        Text(stringResource(R.string.demo_hint), style = MaterialTheme.typography.bodySmall)
 
         Spacer(Modifier.height(24.dp))
     }

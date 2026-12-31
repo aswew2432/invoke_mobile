@@ -25,6 +25,12 @@
     <string name="setup_hint_subpath">يُدعم المسار الفرعي، مثل https://example.com/invoke/</string>
     <string name="setup_ca_hint">تستخدم شهادة Caddy الجذرية؟ ثبّتها في مخزن شهادات أندرويد؛ تُوثق شهادات النظام والمستخدم.</string>
 
+    <!-- Demo mode -->
+    <string name="demo_try">تجربة التطبيق التجريبي</string>
+    <string name="demo_hint">لا حاجة إلى خادم — نسخة تجريبية مدمجة من واجهة Invoke لتجربة كل الاختصارات أولاً.</string>
+    <string name="demo_title">تجريبي (بلا خادم)</string>
+    <string name="demo_exit">الخروج من الوضع التجريبي</string>
+
     <!-- Errors -->
     <string name="error_empty_url">أدخل عنوان الخادم أولاً.</string>
     <string name="error_invalid_url">لا يبدو أن هذا عنوان صالح.</string>

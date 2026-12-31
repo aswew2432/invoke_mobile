@@ -231,7 +231,7 @@ private fun makeClient(
     }
 }
 
-private fun makeChromeClient(
+internal fun makeChromeClient(
     activity: Activity,
     holder: FileChooserHolder,
     onProgress: (Int) -> Unit,

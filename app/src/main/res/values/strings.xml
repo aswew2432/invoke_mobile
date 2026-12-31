@@ -3,8 +3,7 @@
     <string name="app_name">Invoke Mobile</string>
 
     <!-- Setup -->
-    <string name="setup_title">Connect to InvokeAI</string>
-    <string name="setup_subtitle">Enter your self-hosted InvokeAI 7 server address. Only HTTPS is allowed so your sign-in stays safe.</string>
+    <string name="setup_title">Connect to InvokeAI</string>    <string name="setup_subtitle">Enter your self-hosted InvokeAI 7 server address. Only HTTPS is allowed so your sign-in stays safe.</string>
     <string name="setup_label">Server address</string>
     <string name="setup_placeholder">https://192.168.1.10:9090</string>
     <string name="setup_test">Test connection</string>
@@ -24,6 +23,12 @@
     <string name="setup_no_profiles">No server saved yet</string>
     <string name="setup_hint_subpath">Subpaths are supported, e.g. https://example.com/invoke/</string>
     <string name="setup_ca_hint">Using a Caddy root CA? Install it in Android\'s CA store; system and user CAs are trusted.</string>
+
+    <!-- Demo mode -->
+    <string name="demo_try">Explore the demo app</string>
+    <string name="demo_hint">No server needed — a bundled mock of the Invoke interface so you can try every shortcut first.</string>
+    <string name="demo_title">Demo (no server)</string>
+    <string name="demo_exit">Exit demo</string>
 
     <!-- Errors -->
     <string name="error_empty_url">Enter a server address first.</string>
