@@ -23,6 +23,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
@@ -124,6 +126,11 @@ class MainActivity : FragmentActivity() {
             applyAppLocale(this@MainActivity, uiSettings.language)
         }
         CompositionLocalProvider(
+            // The locale-wrapped context below is a ContextWrapper, not the Activity, so the
+            // ActivityResult registry owner must be provided explicitly — otherwise
+            // rememberLauncherForActivityResult cannot find the real registry and crashes.
+            LocalActivityResultRegistryOwner provides this@MainActivity,
+            LocalOnBackPressedDispatcherOwner provides this@MainActivity,
             LocalContext provides wrappedContext,
             LocalLayoutDirection provides if (isRtlLanguage(uiSettings.language)) LayoutDirection.Rtl else LayoutDirection.Ltr,
         ) {
