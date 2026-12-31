@@ -117,22 +117,37 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
 
     val currentServer: ServerUrl? get() = currentServerUrl()
 
+    /**
+     * Last-resort guard: an unexpected exception in any background flow (keystore failure,
+     * OEM TLS quirk, malformed data) must never kill the process — it becomes an error toast.
+     */
+    private val crashGuard = kotlinx.coroutines.CoroutineExceptionHandler { _, throwable ->
+        emit(
+            ToastEvent.Text(
+                throwable.message ?: throwable.javaClass.simpleName.substringAfterLast('.')
+            )
+        )
+    }
+
+    private fun launchGuarded(block: suspend kotlinx.coroutines.CoroutineScope.() -> Unit) =
+        viewModelScope.launch(crashGuard, block = block)
+
     init {
-        viewModelScope.launch {
+        launchGuarded {
             if (_uiSettings.value.autoSwitch) {
                 autoSwitchIfPossible(initial = true)
             }
         }
-        viewModelScope.launch {
+        launchGuarded {
             if (_uiSettings.value.backgroundMonitor && _activeProfile.value != null) {
                 GenerationMonitorService.start(getApplication())
             }
         }
-        viewModelScope.launch {
+        launchGuarded {
             connectInAppMonitor()
         }
         // Re-check reachability when connectivity changes.
-        viewModelScope.launch {
+        launchGuarded {
             connectivity.isOnline.collect { online ->
                 if (online && _uiSettings.value.autoSwitch) {
                     autoSwitchIfPossible(initial = false)
@@ -184,7 +199,7 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
         _activeProfile.value = profile
         httpClient.setServerUrl(currentServerUrl())
         _reloadKey.value++
-        viewModelScope.launch { connectInAppMonitor() }
+        launchGuarded { connectInAppMonitor() }
     }
 
     private suspend fun connectInAppMonitor() {
@@ -252,7 +267,7 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
     // --- Profiles ---
 
     fun addProfile(name: String, rawUrl: String, isTailscale: Boolean) {
-        viewModelScope.launch {
+        launchGuarded {
             val validated = UrlUtils.validate(rawUrl, R.string.error_invalid_url)
             when (validated) {
                 is UrlValidation.Invalid -> emit(ToastEvent.Res(validated.errorRes))
@@ -294,7 +309,7 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun testProfile(profileId: String) {
         val profile = _profiles.value.firstOrNull { it.id == profileId } ?: return
-        viewModelScope.launch {
+        launchGuarded {
             when (val result = serverProbe.probeProfile(profile, httpClient.client)) {
                 is ProbeResult.Success -> {
                     markReachable(profile, true)
@@ -336,7 +351,7 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
             _activeProfile.value = secureStore.activeProfile()
             httpClient.setServerUrl(currentServerUrl())
             _reloadKey.value++
-            viewModelScope.launch { connectInAppMonitor() }
+            launchGuarded { connectInAppMonitor() }
         }
     }
 
@@ -385,7 +400,7 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun reload() {
         _reloadKey.value++
-        viewModelScope.launch { _events.emit(ToastEvent.Res(R.string.toast_reloaded)) }
+        launchGuarded { _events.emit(ToastEvent.Res(R.string.toast_reloaded)) }
     }
 
     fun navigateToHash(hash: String) {
@@ -420,9 +435,9 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
     fun retryCertificateIssue() {
         val issue = _certificateIssue.value ?: return
         _certificateIssue.value = null
-        viewModelScope.launch {
+        launchGuarded {
             val profile = _profiles.value.firstOrNull { it.id == issue.profileId } ?: _activeProfile.value
-            if (profile == null) return@launch
+            if (profile == null) return@launchGuarded
             _connection.value = ConnectionUi.Testing
             when (val result = serverProbe.probeProfile(profile, httpClient.client)) {
                 is ProbeResult.Success -> {
@@ -490,7 +505,7 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         _pendingShareUris.value = emptyList()
-        viewModelScope.launch {
+        launchGuarded {
             emit(ToastEvent.Res(R.string.upload_progress, listOf(uris.size.toString())))
             when (val outcome = mediaRepository.uploadMedia(server, uris)) {
                 is UploadOutcome.Success -> emit(ToastEvent.Res(R.string.upload_success, listOf(outcome.uploaded.toString())))
@@ -505,7 +520,7 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
             emit(ToastEvent.Res(R.string.upload_no_server))
             return
         }
-        viewModelScope.launch {
+        launchGuarded {
             emit(ToastEvent.Res(R.string.upload_progress, listOf(uris.size.toString())))
             when (val outcome = mediaRepository.uploadMedia(server, uris)) {
                 is UploadOutcome.Success -> emit(ToastEvent.Res(R.string.upload_success, listOf(outcome.uploaded.toString())))
@@ -516,7 +531,7 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun saveBlob(bytes: ByteArray, mime: String) {
-        viewModelScope.launch {
+        launchGuarded {
             when (val outcome = mediaRepository.saveBytes(bytes, mime, null)) {
                 is com.invoke.mobile.data.SaveOutcome.Saved -> {
                     markSaved(outcome)
@@ -542,11 +557,11 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
             emit(ToastEvent.Res(R.string.download_batch_empty))
             return
         }
-        viewModelScope.launch {
+        launchGuarded {
             val parsed = runCatching { org.json.JSONArray(scriptResult) }.getOrNull()
             if (parsed == null || parsed.length() == 0) {
                 emit(ToastEvent.Res(R.string.download_batch_empty))
-                return@launch
+                return@launchGuarded
             }
             var saved = 0
             for (i in 0 until parsed.length()) {
@@ -574,7 +589,7 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
     fun downloadUrl(url: String) {
         val server = currentServerUrl() ?: return
         val kind = UrlUtils.guessMediaKind(url, null)
-        viewModelScope.launch {
+        launchGuarded {
             when (val outcome = mediaRepository.download(server, url, kind, null)) {
                 is com.invoke.mobile.data.SaveOutcome.Saved -> {
                     markSaved(outcome)

@@ -1,64 +1,93 @@
 package com.invoke.mobile.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** Encrypted storage for server profiles and InvokeAI bearer tokens. */
+/**
+ * Encrypted storage for server profiles and InvokeAI bearer tokens.
+ *
+ * Never throws: if the Android Keystore key was invalidated (reinstall, screen-lock change,
+ * OEM quirks) or the encrypted file is corrupted, the store is reset once and recreated.
+ * Every accessor falls back to a safe default instead of crashing the app on save.
+ */
 class SecureStore(context: Context) {
-    private val prefs = EncryptedSharedPreferences.create(
-        context,
-        "invoke_mobile_secure",
-        MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
-        EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
-        EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
-    )
+
+    private val prefs: SharedPreferences = createPrefs(context)
+
+    private fun createPrefs(context: Context): SharedPreferences {
+        return try {
+            openEncrypted(context)
+        } catch (_: Throwable) {
+            // Keystore entry invalidated or pref file corrupted: wipe and recreate exactly once.
+            try {
+                context.deleteSharedPreferences(STORE_NAME)
+            } catch (_: Throwable) {
+                val stale = context.getSharedPreferences(STORE_NAME, Context.MODE_PRIVATE)
+                stale.edit().clear().commit()
+            }
+            openEncrypted(context)
+        }
+    }
+
+    private fun openEncrypted(context: Context): SharedPreferences =
+        EncryptedSharedPreferences.create(
+            context,
+            STORE_NAME,
+            MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(),
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+        )
 
     var profiles: List<ServerProfile>
-        get() {
+        get() = runCatching {
             val raw = prefs.getString(KEY_PROFILES, null) ?: return emptyList()
-            return runCatching {
-                val array = JSONArray(raw)
-                (0 until array.length()).map { i ->
-                    val o = array.getJSONObject(i)
-                    ServerProfile(
-                        id = o.getString("id"),
-                        name = o.getString("name"),
-                        baseUrl = o.getString("baseUrl"),
-                        isTailscale = o.optBoolean("isTailscale", false),
-                        lastCheckedAt = o.optLong("lastCheckedAt", 0L),
-                        lastReachable = o.optBoolean("lastReachable", false),
-                    )
-                }
-            }.getOrDefault(emptyList())
-        }
-        set(value) {
-            val array = JSONArray()
-            value.forEach { p ->
-                array.put(
-                    JSONObject().apply {
-                        put("id", p.id)
-                        put("name", p.name)
-                        put("baseUrl", p.baseUrl)
-                        put("isTailscale", p.isTailscale)
-                        put("lastCheckedAt", p.lastCheckedAt)
-                        put("lastReachable", p.lastReachable)
-                    }
+            val array = JSONArray(raw)
+            (0 until array.length()).map { i ->
+                val o = array.getJSONObject(i)
+                ServerProfile(
+                    id = o.getString("id"),
+                    name = o.getString("name"),
+                    baseUrl = o.getString("baseUrl"),
+                    isTailscale = o.optBoolean("isTailscale", false),
+                    lastCheckedAt = o.optLong("lastCheckedAt", 0L),
+                    lastReachable = o.optBoolean("lastReachable", false),
                 )
             }
-            prefs.edit().putString(KEY_PROFILES, array.toString()).apply()
+        }.getOrDefault(emptyList())
+        set(value) {
+            runCatching {
+                val array = JSONArray()
+                value.forEach { p ->
+                    array.put(
+                        JSONObject().apply {
+                            put("id", p.id)
+                            put("name", p.name)
+                            put("baseUrl", p.baseUrl)
+                            put("isTailscale", p.isTailscale)
+                            put("lastCheckedAt", p.lastCheckedAt)
+                            put("lastReachable", p.lastReachable)
+                        }
+                    )
+                }
+                prefs.edit().putString(KEY_PROFILES, array.toString()).apply()
+            }
         }
 
     var activeProfileId: String?
-        get() = prefs.getString(KEY_ACTIVE_ID, null)
-        set(value) = prefs.edit().putString(KEY_ACTIVE_ID, value).apply()
+        get() = runCatching { prefs.getString(KEY_ACTIVE_ID, null) }.getOrNull()
+        set(value) {
+            runCatching { prefs.edit().putString(KEY_ACTIVE_ID, value).apply() }
+        }
 
-    fun getToken(profileId: String): String? = prefs.getString("$KEY_TOKEN$profileId", null)
+    fun getToken(profileId: String): String? =
+        runCatching { prefs.getString("$KEY_TOKEN$profileId", null) }.getOrNull()
 
     fun setToken(profileId: String, token: String?) {
-        prefs.edit().putString("$KEY_TOKEN$profileId", token).apply()
+        runCatching { prefs.edit().putString("$KEY_TOKEN$profileId", token).apply() }
     }
 
     fun activeProfile(): ServerProfile? {
@@ -81,10 +110,11 @@ class SecureStore(context: Context) {
     }
 
     fun clearAll() {
-        prefs.edit().clear().apply()
+        runCatching { prefs.edit().clear().apply() }
     }
 
     companion object {
+        private const val STORE_NAME = "invoke_mobile_secure"
         private const val KEY_PROFILES = "profiles"
         private const val KEY_ACTIVE_ID = "active_profile_id"
         private const val KEY_TOKEN = "auth_token_"
