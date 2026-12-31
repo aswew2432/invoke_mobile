@@ -29,6 +29,8 @@ data class FamilyCaps(
     val sdVaeOverride: Boolean,
     val vaePrecision: Boolean,
     val defaults: FamilyDefaults,
+    /** Control adapter kinds this family's denoise accepts (frontend architectureCapabilities control_kinds). */
+    val controlKinds: List<String> = emptyList(),
 ) {
     fun negativeUsedInGraph(cfgScale: Double, negativeEnabled: Boolean): Boolean =
         negativeEnabled && (negativeUsage == "always" || (negativeUsage == "cfg-gated" && cfgScale > 1))
@@ -223,26 +225,41 @@ fun parseCapabilities(body: String): List<FamilyCaps> {
                 sdVaeOverride = feat.optBoolean("sd_vae_override", false),
                 vaePrecision = feat.optBoolean("vae_precision", false),
                 defaults = FamilyDefaults(scheduler, steps, cfgScaleDefault, width, height),
+                controlKinds = feat.optJSONArray("control_kinds")?.let { a -> (0 until a.length()).mapNotNull { a.optString(it).ifBlank { null } } } ?: emptyList(),
             )
         )
     }
     return out
 }
 
+/** pidGraph.ts:6-15 — the per-base PiD decode node type, null when the family has no PiD decoder. */
+fun pidDecodeNodeType(base: String): String? = when (base) {
+    "flux" -> "flux_pid_decode"
+    "flux2", "flux3", "moss-image" -> "flux2_pid_decode"
+    "qwen-image" -> "qwen_image_pid_decode"
+    "sd-3" -> "sd3_pid_decode"
+    "sdxl" -> "sdxl_pid_decode"
+    "z-image" -> "z_image_pid_decode"
+    else -> null
+}
+
+/** pidGraph.ts:30-35 — PiD decode nodes that also take the VAE (latent normalization). */
+val PID_DECODE_VAE_INPUT = setOf("flux2_pid_decode", "qwen_image_pid_decode", "sdxl_pid_decode", "z_image_pid_decode")
+
 /** Offline fallbacks derived from the v7.0.2 def files (defs folder MainModelDefaultSettings + FeaturesFacet). */
 fun fallbackCapsFor(base: String): FamilyCaps = when (base) {
     "sd-1" -> FamilyCaps(base, 8, 4096, 512, "CFG", 1.0, null, "standard", true, true, "always", 5, 12,
-        true, true, true, true, FamilyDefaults("euler_a", 30, 7.0, 512, 512))
+        true, true, true, true, FamilyDefaults("euler_a", 30, 7.0, 512, 512), controlKinds = listOf("controlnet", "t2i_adapter"))
     "sd-2" -> FamilyCaps(base, 8, 4096, 768, "CFG", 1.0, null, "standard", true, true, "always", 5, 12,
         true, true, true, true, FamilyDefaults("euler_a", 30, 7.0, 768, 768))
     "sdxl" -> FamilyCaps(base, 8, 4096, 1024, "CFG", 1.0, null, "standard", true, true, "always", 5, null,
-        true, true, true, true, FamilyDefaults("euler_a", 30, 7.0, 1024, 1024))
+        true, true, true, true, FamilyDefaults("euler_a", 30, 7.0, 1024, 1024), controlKinds = listOf("controlnet", "t2i_adapter"))
     "sd-3" -> FamilyCaps(base, 16, 4096, 1024, "CFG", 1.0, null, "standard", true, true, "always", 5, null,
         false, false, false, false, FamilyDefaults("euler_a", 40, 4.5, 1024, 1024))
     "flux" -> FamilyCaps(base, 16, 4096, 1024, "Guidance", 1.0, null, "flow", true, false, "never", 5, null,
-        false, false, false, false, FamilyDefaults("euler", 28, 3.5, 1024, 1024))
+        false, false, false, false, FamilyDefaults("euler", 28, 3.5, 1024, 1024), controlKinds = listOf("control_lora", "controlnet"))
     "flux2" -> FamilyCaps(base, 16, 4096, 1024, "Guidance", 1.0, 20.0, "flow", true, false, "never", 5, null,
-        false, false, false, false, FamilyDefaults("euler", 28, 3.5, 1024, 1024))
+        false, false, false, false, FamilyDefaults("euler", 28, 3.5, 1024, 1024), controlKinds = listOf("flux2_control"))
     "flux3" -> FamilyCaps(base, 16, 4096, 1024, "CFG", 1.0, null, null, false, true, "cfg-gated", 10, null,
         false, false, false, false, FamilyDefaults("euler", 16, 1.0, 1024, 1024))
     "cogview4" -> FamilyCaps(base, 32, 4096, 1024, "CFG", 1.0, null, "standard", true, true, "always", 0, null,
@@ -250,17 +267,17 @@ fun fallbackCapsFor(base: String): FamilyCaps = when (base) {
     "ernie-image" -> FamilyCaps(base, 16, 4096, 1024, "CFG", 1.0, null, "flow", true, true, "cfg-gated", 0, null,
         false, false, false, false, FamilyDefaults("euler", 50, 4.0, 1024, 1024))
     "qwen-image" -> FamilyCaps(base, 16, 4096, 1024, "CFG", 1.0, null, "standard", true, true, "cfg-gated", 5, null,
-        false, false, false, false, FamilyDefaults("euler", 50, 4.0, 1024, 1024))
+        false, false, false, false, FamilyDefaults("euler", 50, 4.0, 1024, 1024), controlKinds = listOf("qwen_image_control"))
     "qwen-image-2-1" -> FamilyCaps(base, 16, 4096, 1024, "CFG", 1.0, null, "standard", true, true, "cfg-gated", 5, null,
         false, false, false, false, FamilyDefaults("euler", 40, 1.0, 1024, 1024))
     "z-image" -> FamilyCaps(base, 16, 4096, 1024, "CFG", 1.0, null, "standard", true, true, "cfg-gated", 0, null,
-        false, false, false, false, FamilyDefaults("euler", 30, 4.0, 1024, 1024))
+        false, false, false, false, FamilyDefaults("euler", 30, 4.0, 1024, 1024), controlKinds = listOf("z_image_control"))
     "ideogram-4" -> FamilyCaps(base, 16, 4096, 1024, "Guidance", 1.0, null, "flow", true, false, "never", 5, null,
         false, false, false, false, FamilyDefaults("euler", 48, 1.0, 1024, 1024))
     "krea-2" -> FamilyCaps(base, 16, 4096, 1024, "CFG", 1.0, null, "flow", true, true, "cfg-gated", 3, null,
-        false, false, false, false, FamilyDefaults("euler", 28, 5.5, 1024, 1024))
+        false, false, false, false, FamilyDefaults("euler", 28, 5.5, 1024, 1024), controlKinds = listOf("control_lora"))
     "anima" -> FamilyCaps(base, 8, 4096, 1024, "CFG", 1.0, null, "anima", true, true, "cfg-gated", 4, null,
-        false, false, false, false, FamilyDefaults("euler", 35, 4.5, 1024, 1024))
+        false, false, false, false, FamilyDefaults("euler", 35, 4.5, 1024, 1024), controlKinds = listOf("anima_lllite"))
     "moss-image" -> FamilyCaps(base, 16, 4096, 1024, "CFG", 1.0, null, "flow", true, true, "cfg-gated", 0, null,
         false, false, false, false, FamilyDefaults("euler", 50, 3.0, 1024, 1024))
     "minimax-h3-image" -> FamilyCaps(base, 32, 6272, 2048, "Guidance", 1.0, null, null, false, false, "never", 16, null,

@@ -44,9 +44,10 @@ fun buildSDGraph(ctx: GraphContext): JSONObject {
     val negCond = g.node("neg_cond", compelType, fixedId = "neg_cond")
     val posCondCollect = g.node("pos_cond_collect", "collect", fixedId = "pos_cond_collect")
     val negCondCollect = g.node("neg_cond_collect", "collect", fixedId = "neg_cond_collect")
+    val (noiseWidth, noiseHeight) = pidDenoiseSize(ctx, base)
     val noise = g.node("noise", "noise", fixedId = "noise") {
-        put("width", s.width)
-        put("height", s.height)
+        put("width", noiseWidth)
+        put("height", noiseHeight)
         put("use_cpu", s.useCpuNoise)
     }
     val supportsHiDiffusion = base == "sd-1" || base == "sdxl"
@@ -144,8 +145,14 @@ fun buildSDGraph(ctx: GraphContext): JSONObject {
     }
 
     val vaeSource = seamless ?: vaeLoader ?: modelLoader
-    val output = addVaeDecode(g, decoded, vaeSource, "vae", "l2i", false) {
-        put("fp32", s.vaeFp32)
+    // addControlLayers (canvas): ControlNet/T2I conditioning feeds the base denoise.
+    addControlLayers(g, ctx, denoise, base, vaeSource, "", s.width, s.height)
+    val output = if (base == "sdxl" && shouldUsePidDecode(ctx, base)) {
+        addPidDecode(g, ctx, base, decoded, positivePrompt, seed, vaeSource, "vae", false)
+    } else {
+        addVaeDecode(g, decoded, vaeSource, "vae", "l2i", false) {
+            put("fp32", s.vaeFp32)
+        }
     }
 
     val extras = JSONObject()
@@ -251,7 +258,9 @@ fun buildSD3Graph(ctx: GraphContext): JSONObject {
         put("steps", s.steps)
         put("width", s.width)
     }
-    val output = addVaeDecode(g, denoise, modelLoader, "vae", "sd3_l2i", false)
+    val output = if (shouldUsePidDecode(ctx, "sd-3")) {
+        addPidDecode(g, ctx, "sd-3", denoise, positivePrompt, seed, modelLoader, "vae", false)
+    } else addVaeDecode(g, denoise, modelLoader, "vae", "sd3_l2i", false)
 
     g.edge(loraSource, "transformer", denoise, "transformer")
     g.edge(loraSource, "clip_l", posCond, "clip_l")
@@ -320,7 +329,9 @@ fun buildFluxGraph(ctx: GraphContext): JSONObject {
         val dk = dype.keys()
         while (dk.hasNext()) { val k = dk.next(); put(k, dype.opt(k)) }
     }
-    val output = addVaeDecode(g, denoise, modelLoader, "vae", "flux_vae_decode", false)
+    val output = if (shouldUsePidDecode(ctx, "flux")) {
+        addPidDecode(g, ctx, "flux", denoise, positivePrompt, seed, modelLoader, "vae", false)
+    } else addVaeDecode(g, denoise, modelLoader, "vae", "flux_vae_decode", false)
 
     g.edge(loraSource, "clip", posCond, "clip")
     g.edge(loraSource, "t5_encoder", posCond, "t5_encoder")
@@ -335,6 +346,7 @@ fun buildFluxGraph(ctx: GraphContext): JSONObject {
     addFluxKontextReferenceImages(g, ctx, denoise, "flux_kontext_reference_image")
     addIPAdapterReferenceImages(g, ctx, denoise, "flux")
     addFluxReduxReferenceImages(g, ctx, denoise, "flux")
+    addControlLayers(g, ctx, denoise, "flux", modelLoader, "flux_vae_encode", s.width, s.height)
 
     val extras = JSONObject().put("guidance", s.cfgScale)
     val ek = dype.keys(); while (ek.hasNext()) { val k = ek.next(); extras.put(k, dype.opt(k)) }
@@ -390,7 +402,9 @@ fun buildFlux2Graph(ctx: GraphContext): JSONObject {
         put("scheduler", ctx.scheduler)
         put("width", s.width)
     }
-    val output = addVaeDecode(g, denoise, modelLoader, "vae", "flux2_vae_decode", false)
+    val output = if (shouldUsePidDecode(ctx, "flux2")) {
+        addPidDecode(g, ctx, "flux2", denoise, positivePrompt, seed, modelLoader, "vae", false)
+    } else addVaeDecode(g, denoise, modelLoader, "vae", "flux2_vae_decode", false)
 
     g.edge(loraSource, encoderField, posCond, encoderField)
     g.edge(modelLoader, "max_seq_len", posCond, "max_seq_len")
@@ -402,6 +416,10 @@ fun buildFlux2Graph(ctx: GraphContext): JSONObject {
     g.edge(seed, "value", denoise, "seed")
 
     addFluxKontextReferenceImages(g, ctx, denoise, "flux2_reference_image")
+    if (ctx.s.controlNets.any { it.kind == "flux2_control" } && !isDev) {
+        throw GenBuildException("FLUX.2 Control (Fun-Union) is only supported on FLUX.2 dev models.")
+    }
+    addControlLayers(g, ctx, denoise, "flux2", modelLoader, "flux2_vae_encode", s.width, s.height)
     addMetadata(g, output, ctx, "flux2_txt2img")
     addReferenceImageMetadata(g, ctx)
     addOutputPostprocessors(g, ctx, false)
@@ -535,7 +553,9 @@ fun buildQwenImageGraph(ctx: GraphContext): JSONObject {
         put("width", s.width)
         if (s.extras.has("qwenImageShift") && !s.extras.isNull("qwenImageShift")) put("shift", s.extras.optDouble("qwenImageShift"))
     }
-    val output = addVaeDecode(g, denoise, modelLoader, "vae", "qwen_image_l2i", false)
+    val output = if (shouldUsePidDecode(ctx, "qwen-image")) {
+        addPidDecode(g, ctx, "qwen-image", denoise, positivePrompt, seed, modelLoader, "vae", false)
+    } else addVaeDecode(g, denoise, modelLoader, "vae", "qwen_image_l2i", false)
 
     g.edge(loraSource, "transformer", denoise, "transformer")
     g.edge(modelLoader, "vae", denoise, "vae")
@@ -570,6 +590,11 @@ fun buildQwenImageGraph(ctx: GraphContext): JSONObject {
             g.edge(refI2l, "latents", denoise, "reference_latents")
         }
     }
+
+    if (ctx.s.controlNets.any { it.kind == "qwen_image_control" } && ctx.model.optString("variant") == "edit") {
+        throw GenBuildException("Qwen-Image Control (Fun-Union) is not supported on Qwen-Image Edit models.")
+    }
+    addControlLayers(g, ctx, denoise, "qwen-image", modelLoader, "qwen_image_i2l", s.width, s.height)
 
     val extras = JSONObject()
         .put("qwen_image_quantization", quantization)
@@ -616,14 +641,31 @@ fun buildZImageGraph(ctx: GraphContext): JSONObject {
         put("width", s.width)
         if (s.extras.has("zImageShift") && !s.extras.isNull("zImageShift")) put("shift", s.extras.optDouble("zImageShift"))
     }
-    val output = addVaeDecode(g, denoise, modelLoader, "vae", "z_image_l2i", false)
+    val output = if (shouldUsePidDecode(ctx, "z-image")) {
+        addPidDecode(g, ctx, "z-image", denoise, positivePrompt, seed, modelLoader, "vae", false)
+    } else addVaeDecode(g, denoise, modelLoader, "vae", "z_image_l2i", false)
+
+    addControlLayers(g, ctx, denoise, "z-image", modelLoader, "z_image_i2l", s.width, s.height)
 
     g.edge(loraSource, "transformer", denoise, "transformer")
     g.edge(loraSource, "qwen3_encoder", posCond, "qwen3_encoder")
     g.edge(modelLoader, "vae", denoise, "vae")
     g.edge(positivePrompt, "value", posCond, "prompt")
     g.edge(posCond, "conditioning", posCondCollect, "item")
-    g.edge(posCondCollect, "collection", denoise, "positive_conditioning")
+    // z_image_seed_variance_enhancer (graph.ts:1504-1520): zero strength is a no-op node, left out.
+    val varianceEnabled = s.extras.optBoolean("zImageSeedVarianceEnabled", false)
+    val varianceStrength = s.extras.optDouble("zImageSeedVarianceStrength", 0.2)
+    if (varianceEnabled && varianceStrength > 0) {
+        val seedVariance = g.node("seed_variance_enhancer", "z_image_seed_variance_enhancer") {
+            put("randomize_percent", s.extras.optDouble("zImageSeedVarianceRandomizePercent", 15.0))
+            put("strength", varianceStrength)
+        }
+        g.edge(seed, "value", seedVariance, "seed")
+        g.edge(posCondCollect, "collection", seedVariance, "conditioning")
+        g.edge(seedVariance, "conditioning", denoise, "positive_conditioning")
+    } else {
+        g.edge(posCondCollect, "collection", denoise, "positive_conditioning")
+    }
     if (negCond != null && negCondCollect != null) {
         g.edge(loraSource, "qwen3_encoder", negCond, "qwen3_encoder")
         g.edge(negativePrompt, "value", negCond, "prompt")
@@ -700,6 +742,7 @@ fun buildAnimaGraph(ctx: GraphContext): JSONObject {
     g.edge(denoise, "latents", output, "latents")
 
     addIPAdapterReferenceImages(g, ctx, denoise, "anima")
+    addControlLayers(g, ctx, denoise, "anima", modelLoader, "anima_i2l", s.width, s.height)
     addMetadata(g, output, ctx, "anima_txt2img")
     addReferenceImageMetadata(g, ctx)
     addOutputPostprocessors(g, ctx, false)
@@ -795,6 +838,8 @@ fun buildKrea2Graph(ctx: GraphContext): JSONObject {
         g.edge(modelLoader, "vae", styleNode, "vae")
         g.edge(styleNode, "style_reference", denoise, "style_reference")
     }
+
+    addControlLayers(g, ctx, denoise, "krea-2", modelLoader, "qwen_image_i2l", s.width, s.height)
 
     val extras = JSONObject()
         .put("krea2_rebalance_enabled", s.extras.optBoolean("krea2RebalanceEnabled", false))
@@ -991,7 +1036,9 @@ fun buildMossImageGraph(ctx: GraphContext): JSONObject {
         put("uncond_skip_layers", JSONArray())
         put("width", s.width)
     }
-    val output = addVaeDecode(g, denoise, modelLoader, "vae", "flux2_vae_decode", false)
+    val output = if (shouldUsePidDecode(ctx, "moss-image")) {
+        addPidDecode(g, ctx, "moss-image", denoise, positivePrompt, seed, modelLoader, "vae", false)
+    } else addVaeDecode(g, denoise, modelLoader, "vae", "flux2_vae_decode", false)
 
     g.edge(loraSource, "transformer", denoise, "transformer")
     g.edge(modelLoader, "vae", denoise, "vae")
@@ -1057,7 +1104,9 @@ fun buildFlux3Graph(ctx: GraphContext): JSONObject {
         put("steps", s.steps)
         put("width", s.width)
     }
-    val output = addVaeDecode(g, denoise, modelLoader, "vae", "flux2_vae_decode", false)
+    val output = if (shouldUsePidDecode(ctx, "flux3")) {
+        addPidDecode(g, ctx, "flux3", denoise, positivePrompt, seed, modelLoader, "vae", false)
+    } else addVaeDecode(g, denoise, modelLoader, "vae", "flux2_vae_decode", false)
 
     g.edge(loraSource, "transformer", denoise, "transformer")
     g.edge(modelLoader, "qwen3_vl_encoder", posCond, "qwen3_vl_encoder")

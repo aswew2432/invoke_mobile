@@ -31,6 +31,10 @@ data class ComponentCandidates(
     val refiners: List<ModelInfo> = emptyList(),
     val ipAdapters: List<ModelInfo> = emptyList(),
     val fluxRedux: List<ModelInfo> = emptyList(),
+    val controlAdapters: List<ModelInfo> = emptyList(), // type controlnet (all control kinds except control_lora)
+    val controlLoras: List<ModelInfo> = emptyList(), // type control_lora
+    val pidDecoders: List<ModelInfo> = emptyList(),
+    val gemma2Encoders: List<ModelInfo> = emptyList(),
 )
 
 /** Full state of the native Generate screen. */
@@ -188,8 +192,12 @@ class GenerationController(
         val refiners = if (base == "sdxl") models.filter { it.type == "main" && it.base == "sdxl-refiner" } else emptyList()
         val ipAdapters = models.filter { it.type == "ip_adapter" && it.base == base }
         val redux = if (base == "flux") models.filter { it.type == "flux_redux" && it.base == base } else emptyList()
+        val controlAdapters = models.filter { it.type == "controlnet" && it.base == base }
+        val controlLoras = models.filter { it.type == "control_lora" && it.base == base }
+        val pidDecoders = models.filter { it.type == "pid_decoder" && it.base == base }
+        val gemma2Encoders = models.filter { it.type == "gemma2_encoder" && it.base == base }
         _state.value = _state.value.copy(
-            candidates = ComponentCandidates(vae, slots, loras, refiners, ipAdapters, redux)
+            candidates = ComponentCandidates(vae, slots, loras, refiners, ipAdapters, redux, controlAdapters, controlLoras, pidDecoders, gemma2Encoders)
         )
     }
 
@@ -217,6 +225,8 @@ class GenerationController(
                     com.invoke.mobile.data.generation.ControlPick(
                         modelKey = controlModelKey ?: "",
                         imageName = imageName,
+                        kind = pendingControlKind,
+                        mode = if (pendingControlKind == "controlnet") pendingControlMode else null,
                     )
                 )
             } else {
@@ -240,6 +250,12 @@ class GenerationController(
             }
         }
     }
+
+    /** The control adapter kind the next uploaded control image gets (chosen in the ControlNet section). */
+    var pendingControlKind: String = "controlnet"
+
+    /** The control_mode the next controlnet-kind control image gets (SD families only). */
+    var pendingControlMode: String = "balanced"
 
     fun removeReference(index: Int) = updateSettings { it.refImages.removeAt(index) }
 
@@ -328,6 +344,16 @@ class GenerationController(
             }
         }
         val refinerRecord = s.refiner?.let { r -> current.candidates.refiners.firstOrNull { it.key == r.modelKey }?.raw }
+        val controlRecords = HashMap<String, JSONObject>()
+        for (pick in s.controlNets) {
+            if (pick.modelKey.isBlank()) continue
+            val pool = if (pick.kind == "control_lora") current.candidates.controlLoras else current.candidates.controlAdapters
+            pool.firstOrNull { it.key == pick.modelKey }?.let { m ->
+                m.key?.let { k -> m.raw?.let { rec -> controlRecords[k] = rec } }
+            }
+        }
+        val pidDecoderRecord = s.pidDecoderKey?.let { k -> current.candidates.pidDecoders.firstOrNull { it.key == k }?.raw }
+        val gemma2Record = s.gemma2Key?.let { k -> current.candidates.gemma2Encoders.firstOrNull { it.key == k }?.raw }
         return GraphContext(
             s = s,
             model = raw,
@@ -336,6 +362,9 @@ class GenerationController(
             componentRecords = componentRecords,
             loraRecords = loraRecords,
             refinerRecord = refinerRecord,
+            controlRecords = controlRecords,
+            pidDecoderRecord = pidDecoderRecord,
+            gemma2Record = gemma2Record,
         )
     }
 

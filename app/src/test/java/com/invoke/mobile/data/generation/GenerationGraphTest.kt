@@ -35,6 +35,9 @@ class GenerationGraphTest {
         settings: GenSettings? = null,
         loras: Map<String, JSONObject> = emptyMap(),
         refiner: JSONObject? = null,
+        controlRecords: Map<String, JSONObject> = emptyMap(),
+        pidDecoder: JSONObject? = null,
+        gemma2: JSONObject? = null,
     ): GraphContext {
         val base = model.optString("base")
         val caps = fallbackCapsFor(base)
@@ -59,6 +62,9 @@ class GenerationGraphTest {
             componentRecords = components,
             loraRecords = loras,
             refinerRecord = refiner,
+            controlRecords = controlRecords,
+            pidDecoderRecord = pidDecoder,
+            gemma2Record = gemma2,
         )
     }
 
@@ -562,6 +568,152 @@ class GenerationGraphTest {
         assertEquals(2, loaders.size) // high + low chained
         val metadata = nodesByType(g, "core_metadata").single()
         assertEquals(2, metadata.optJSONArray("loras")!!.length())
+    }
+
+
+    // ------------------------------------------------------------------ Control layers + PiD
+
+    private fun controlModel(key: String, base: String, type: String): JSONObject =
+        JSONObject().put("key", key).put("name", key).put("base", base).put("type", type)
+
+    @Test
+    fun `sd-1 control layers wire controlnet and t2i collectors like addControlLayers`() {
+        val cn = controlModel("cn-1", "sd-1", "controlnet")
+        val t2i = controlModel("t2i-1", "sd-1", "t2i_adapter")
+        val settings = GenSettings(
+            width = 512, height = 512, steps = 30, cfgScale = 7.0,
+            controlNets = mutableListOf(
+                ControlPick(modelKey = "cn-1", imageName = "c.png", weight = 0.7, begin = 0.1, end = 0.9, kind = "controlnet", mode = "more_prompt"),
+                ControlPick(modelKey = "t2i-1", imageName = "t.png", weight = 0.5, kind = "t2i_adapter"),
+            ),
+        )
+        val g = compileGenerateGraph(ctx(model("sd-1"), components = emptyMap(), settings = settings,
+            controlRecords = mapOf("cn-1" to cn, "t2i-1" to t2i)))
+        val cnNode = nodesByType(g, "controlnet").single()
+        assertEquals("controlnet", cnNode.optString("type"))
+        assertEquals("more_prompt", cnNode.optString("control_mode"))
+        assertEquals(0.7, cnNode.optDouble("control_weight"), 1e-9)
+        assertEquals("just_resize", cnNode.optString("resize_mode"))
+        val t2iNode = nodesByType(g, "t2i_adapter").single()
+        assertEquals(0.5, t2iNode.optDouble("weight"), 1e-9)
+        val cnCollect = node(g, "control_net_collector")!!
+        val t2iCollect = node(g, "t2i_adapter_collector")!!
+        assertTrue(destNodes(g, cnNode.optString("id"), "control").contains("control_net_collector"))
+        assertTrue(destNodes(g, t2iNode.optString("id"), "t2i_adapter").contains("t2i_adapter_collector"))
+        assertTrue(destNodes(g, "control_net_collector", "collection").contains("denoise_latents"))
+        assertTrue(destNodes(g, "t2i_adapter_collector", "collection").contains("denoise_latents"))
+    }
+
+    @Test
+    fun `flux controlnet uses flux_controlnet and flux control lora uses the loader`() {
+        val cn = controlModel("cn-1", "flux", "controlnet")
+        val cl = controlModel("cl-1", "flux", "control_lora")
+        val settings = GenSettings(
+            width = 1024, height = 1024, steps = 28, cfgScale = 3.5,
+            controlNets = mutableListOf(
+                ControlPick(modelKey = "cn-1", imageName = "c.png", kind = "controlnet"),
+                ControlPick(modelKey = "cl-1", imageName = "l.png", kind = "control_lora"),
+            ),
+        )
+        val g = compileGenerateGraph(ctx(model("flux"), settings = settings,
+            controlRecords = mapOf("cn-1" to cn, "cl-1" to cl)))
+        assertEquals("flux_controlnet", nodesByType(g, "flux_controlnet").single().optString("type"))
+        assertEquals("flux_control_lora_loader", nodesByType(g, "flux_control_lora_loader").single().optString("type"))
+        assertTrue(destNodes(g, "control_net_collector", "collection").contains("denoise_latents"))
+    }
+
+    @Test
+    fun `krea-2 control lora encodes the control image with the graph vae`() {
+        val cl = controlModel("cl-1", "krea-2", "control_lora")
+        val enc = JSONObject().put("key", "q3vl-1").put("name", "Qwen3-VL").put("base", "krea-2").put("type", "qwen3_vl_encoder")
+        val settings = GenSettings(
+            width = 1024, height = 1024, steps = 28, cfgScale = 5.5,
+            controlNets = mutableListOf(ControlPick(modelKey = "cl-1", imageName = "c.png", weight = 0.8, kind = "control_lora")),
+        )
+        val g = compileGenerateGraph(ctx(model("krea-2"), vae = vae("krea-2"), components = mapOf("qwen3VLEncoderModel" to enc), settings = settings,
+            controlRecords = mapOf("cl-1" to cl)))
+        val encode = nodesByType(g, "qwen_image_i2l").first { it.optString("id").startsWith("control_lora_i2l") }
+        assertEquals(1024, encode.optInt("width"))
+        val lora = nodesByType(g, "krea2_control_lora").single()
+        assertEquals(0.8, lora.optDouble("weight"), 1e-9)
+        assertTrue(destNodes(g, encode.optString("id"), "latents").contains(lora.optString("id")))
+        assertTrue(destNodes(g, lora.optString("id"), "control_lora").contains("denoise_latents"))
+    }
+
+    @Test
+    fun `z-image control and seed variance enhance the conditioning chain`() {
+        val zc = controlModel("zc-1", "z-image", "controlnet")
+        val enc = JSONObject().put("key", "q3-1").put("name", "Qwen3").put("base", "z-image").put("type", "qwen3_encoder")
+        val settings = GenSettings(
+            width = 1024, height = 1024, steps = 30, cfgScale = 4.0,
+            controlNets = mutableListOf(ControlPick(modelKey = "zc-1", imageName = "c.png", weight = 1.0, kind = "z_image_control")),
+        )
+        settings.extras.put("zImageSeedVarianceEnabled", true)
+        settings.extras.put("zImageSeedVarianceStrength", 0.3)
+        settings.extras.put("zImageSeedVarianceRandomizePercent", 20.0)
+        val g = compileGenerateGraph(ctx(model("z-image"), vae = vae("z-image"), components = mapOf("qwen3EncoderModel" to enc), settings = settings,
+            controlRecords = mapOf("zc-1" to zc)))
+        val sv = nodesByType(g, "z_image_seed_variance_enhancer").single()
+        assertEquals(0.3, sv.optDouble("strength"), 1e-9)
+        assertEquals(20.0, sv.optDouble("randomize_percent"), 1e-9)
+        assertTrue(destNodes(g, "seed", "value").contains(sv.optString("id")))
+        assertTrue(destNodes(g, sv.optString("id"), "conditioning").contains("denoise_latents"))
+        val zcNode = nodesByType(g, "z_image_control").single()
+        assertEquals(1.0, zcNode.optDouble("control_context_scale"), 1e-9)
+        assertTrue(destNodes(g, zcNode.optString("id"), "control").contains("denoise_latents"))
+    }
+
+    @Test
+    fun `anima lllite joins the control_lllite collector`() {
+        val ll = controlModel("ll-1", "anima", "controlnet")
+        val enc = JSONObject().put("key", "q3-1").put("name", "Qwen3").put("base", "anima").put("type", "qwen3_encoder")
+        val settings = GenSettings(
+            width = 1024, height = 1024, steps = 35, cfgScale = 4.5,
+            controlNets = mutableListOf(ControlPick(modelKey = "ll-1", imageName = "c.png", weight = 0.9, kind = "anima_lllite")),
+        )
+        val g = compileGenerateGraph(ctx(model("anima"), vae = vae("anima"), components = mapOf("qwen3EncoderModel" to enc), settings = settings,
+            controlRecords = mapOf("ll-1" to ll)))
+        val llNode = nodesByType(g, "anima_lllite").single()
+        assertTrue(destNodes(g, llNode.optString("id"), "control").contains("control_lllite_collector"))
+        assertTrue(destNodes(g, "control_lllite_collector", "collection").contains("denoise_latents"))
+    }
+
+    @Test
+    fun `flux2 control is rejected on klein and flux native pid halves the noise size`() {
+        val f2 = GenSettings(width = 1024, height = 1024, steps = 28, cfgScale = 3.5,
+            controlNets = mutableListOf(ControlPick(modelKey = "fc-1", imageName = "c.png", kind = "flux2_control")))
+        val err = runCatching { compileGenerateGraph(ctx(model("flux2", variant = "klein"), settings = f2)) }.exceptionOrNull()
+        assertNotNull(err); assertTrue(err!!.message!!.contains("dev"))
+
+        val decoder = JSONObject().put("key", "pid-1").put("name", "PiD").put("base", "flux").put("type", "pid_decoder")
+        val gemma = JSONObject().put("key", "g2-1").put("name", "Gemma2").put("base", "flux").put("type", "gemma2_encoder")
+        val pid = GenSettings(width = 1024, height = 1024, steps = 28, cfgScale = 3.5, pidMode = "native", pidSteps = 4)
+        val g = compileGenerateGraph(ctx(model("flux"), settings = pid, pidDecoder = decoder, gemma2 = gemma))
+        assertEquals("flux_pid_decode", node(g, "canvas_output")!!.optString("type"))
+        assertEquals(4, node(g, "canvas_output")!!.optInt("num_inference_steps"))
+        val noise = node(g, "noise")!!
+        assertEquals(256, noise.optInt("width")) // native PiD denoises at 1/4, floored to the 16 grid
+        assertEquals(256, noise.optInt("height"))
+        assertTrue(destNodes(g, "canvas_output", "latents").isEmpty())
+        assertNotNull(nodesByType(g, "pid_decoder_loader").single())
+        assertNotNull(nodesByType(g, "gemma2_encoder_loader").single())
+    }
+
+    @Test
+    fun `flux fit pid resizes back to the requested dimensions`() {
+        val decoder = JSONObject().put("key", "pid-1").put("name", "PiD").put("base", "flux").put("type", "pid_decoder")
+        val gemma = JSONObject().put("key", "g2-1").put("name", "Gemma2").put("base", "flux").put("type", "gemma2_encoder")
+        val pid = GenSettings(width = 1024, height = 1024, steps = 28, cfgScale = 3.5, pidMode = "fit", pidSteps = 6)
+        val g = compileGenerateGraph(ctx(model("flux"), settings = pid, pidDecoder = decoder, gemma2 = gemma))
+        assertEquals("img_resize", node(g, "canvas_output")!!.optString("type"))
+        assertEquals(1024, node(g, "canvas_output")!!.optInt("width"))
+        assertEquals(1024, node(g, "canvas_output")!!.optInt("height"))
+        val pidDecode = nodesByType(g, "flux_pid_decode").single()
+        assertTrue(pidDecode.optBoolean("is_intermediate"))
+        assertEquals(6, pidDecode.optInt("num_inference_steps"))
+        val metadata = nodesByType(g, "core_metadata").single()
+        assertEquals("fit", metadata.optString("pid_mode"))
+        assertEquals(6, metadata.optInt("pid_steps"))
     }
 
     // ------------------------------------------------------------------ External providers

@@ -20,6 +20,11 @@ class GraphContext(
     val componentRecords: Map<String, JSONObject>,
     val loraRecords: Map<String, JSONObject>,
     val refinerRecord: JSONObject?,
+    /** Control adapter records keyed by ControlPick.modelKey (canvas addControlLayers layer.model). */
+    val controlRecords: Map<String, JSONObject> = emptyMap(),
+    /** PiD decode chain records (pidGraph.ts pidDecoderModel / gemma2EncoderModel). */
+    val pidDecoderRecord: JSONObject? = null,
+    val gemma2Record: JSONObject? = null,
 ) {
     /** coerceSchedulerForGraph: always a string; !applies → the family default. */
     val scheduler: String by lazy {
@@ -297,6 +302,11 @@ internal fun addMetadata(
             val k = ek.next()
             put(k, extras.opt(k))
         }
+        // getPidMetadata (pid.ts): recorded whenever the PiD decode chain replaced the VAE decode.
+        if (shouldUsePidDecode(ctx, ctx.model.optString("base"))) {
+            put("pid_mode", ctx.s.pidMode)
+            put("pid_steps", ctx.s.pidSteps)
+        }
         val rc = recordedComponents(g)
         val rck = rc.keys()
         while (rck.hasNext()) {
@@ -422,6 +432,185 @@ internal fun addIPAdapterReferenceImages(g: GraphBuilder, ctx: GraphContext, den
     }
     g.edge(collector, "collection", denoise, "ip_adapter")
     return collector
+}
+
+/**
+ * addControlLayers (canvas/addControlLayers.ts:193-298): ControlNet / T2I-adapter / Control-LoRA /
+ * Fun-Union / Z-Image / Anima-LLLite conditioning, wired to the denoise exactly as the canvas does.
+ */
+internal fun addControlLayers(
+    g: GraphBuilder, ctx: GraphContext, denoise: NodeRef, base: String,
+    vaeSource: NodeRef?, encodeType: String, width: Int, height: Int,
+) {
+    val layers = ctx.s.controlNets.filter { it.imageName.isNotBlank() && it.modelKey.isNotBlank() }
+    if (layers.isEmpty()) return
+    var controlNetCollector: NodeRef? = null
+    var t2iCollector: NodeRef? = null
+    var lliteCollector: NodeRef? = null
+    fun controlNetCollect(): NodeRef {
+        if (controlNetCollector == null) {
+            val c = g.node("control_net_collector", "collect", fixedId = "control_net_collector")
+            g.edge(c, "collection", denoise, "control")
+            controlNetCollector = c
+        }
+        return controlNetCollector!!
+    }
+    fun t2iCollect(): NodeRef {
+        if (t2iCollector == null) {
+            val c = g.node("t2i_adapter_collector", "collect", fixedId = "t2i_adapter_collector")
+            g.edge(c, "collection", denoise, "t2i_adapter")
+            t2iCollector = c
+        }
+        return t2iCollector!!
+    }
+    fun lliteCollect(): NodeRef {
+        if (lliteCollector == null) {
+            val c = g.node("control_lllite_collector", "collect", fixedId = "control_lllite_collector")
+            g.edge(c, "collection", denoise, "control_lllite")
+            lliteCollector = c
+        }
+        return lliteCollector!!
+    }
+    for (layer in layers) {
+        val record = ctx.controlRecords[layer.modelKey]
+            ?: JSONObject().put("key", layer.modelKey).put("name", layer.modelKey).put("base", base).put("type", "controlnet")
+        val modelId = modelIdentifier(record)
+        when (layer.kind) {
+            "controlnet" -> {
+                val node = g.node("control_net", if (base == "flux") "flux_controlnet" else "controlnet") {
+                    put("begin_step_percent", layer.begin)
+                    put("control_model", modelId)
+                    put("control_weight", layer.weight)
+                    put("end_step_percent", layer.end)
+                    put("image", imageRef(layer.imageName))
+                    put("resize_mode", "just_resize")
+                    if (base == "flux") put("instantx_control_mode", 0) else put("control_mode", layer.mode ?: "balanced")
+                }
+                g.edge(node, "control", controlNetCollect(), "item")
+            }
+            "t2i_adapter" -> {
+                val node = g.node("t2i_adapter", "t2i_adapter") {
+                    put("begin_step_percent", layer.begin)
+                    put("end_step_percent", layer.end)
+                    put("image", imageRef(layer.imageName))
+                    put("resize_mode", "just_resize")
+                    put("t2i_adapter_model", modelId)
+                    put("weight", layer.weight)
+                }
+                g.edge(node, "t2i_adapter", t2iCollect(), "item")
+            }
+            "control_lora" -> if (base == "krea-2") {
+                if (layer.weight == 0.0) continue // krea2_denoise turns a weight-0 Control LoRA off
+                val vae = vaeSource ?: throw GenBuildException("A Krea-2 Control LoRA needs the graph VAE to encode its control image.")
+                val encode = g.node("control_lora_i2l", encodeType) {
+                    put("height", height)
+                    put("image", imageRef(layer.imageName))
+                    put("width", width)
+                }
+                g.edge(vae, "vae", encode, "vae")
+                val node = g.node("control_lora", "krea2_control_lora") {
+                    put("lora", modelId)
+                    put("weight", layer.weight)
+                }
+                g.edge(encode, "latents", node, "control_latents")
+                g.edge(node, "control_lora", denoise, "control_lora")
+            } else {
+                val node = g.node("control_lora", "flux_control_lora_loader") {
+                    put("image", imageRef(layer.imageName))
+                    put("lora", modelId)
+                    put("weight", layer.weight)
+                }
+                g.edge(node, "control_lora", denoise, "control_lora")
+            }
+            "anima_lllite" -> {
+                val node = g.node("anima_lllite", "anima_lllite") {
+                    put("begin_step_percent", layer.begin)
+                    put("control_model", modelId)
+                    put("end_step_percent", layer.end)
+                    put("image", imageRef(layer.imageName))
+                    put("weight", layer.weight)
+                }
+                g.edge(node, "control", lliteCollect(), "item")
+            }
+            "qwen_image_control", "flux2_control" -> {
+                val node = g.node("fun_union_control", layer.kind) {
+                    put("begin_step_percent", layer.begin)
+                    put("control_context_scale", layer.weight)
+                    put("control_model", modelId)
+                    put("end_step_percent", layer.end)
+                    put("image", imageRef(layer.imageName))
+                }
+                g.edge(node, "control", denoise, "control")
+            }
+            else -> { // z_image_control
+                val node = g.node("z_image_control", "z_image_control") {
+                    put("begin_step_percent", layer.begin)
+                    put("control_context_scale", layer.weight)
+                    put("control_model", modelId)
+                    put("end_step_percent", layer.end)
+                    put("image", imageRef(layer.imageName))
+                }
+                g.edge(node, "control", denoise, "control")
+            }
+        }
+    }
+}
+
+/**
+ * addPidDecode (pidGraph.ts:97-149): replaces the VAE decode with a caption-conditioned 4x decode;
+ * native returns canvas_output at /4 size, fit resizes back to the requested dimensions.
+ */
+internal fun shouldUsePidDecode(ctx: GraphContext, base: String): Boolean =
+    ctx.s.pidMode != "off" && pidDecodeNodeType(base) != null && ctx.pidDecoderRecord != null && ctx.gemma2Record != null
+
+/** getPidDenoiseSize (pid.ts): native denoises at one quarter of the requested target dimensions. */
+internal fun pidDenoiseSize(ctx: GraphContext, base: String): Pair<Int, Int> {
+    if (ctx.s.pidMode != "native" || pidDecodeNodeType(base) == null) return ctx.s.width to ctx.s.height
+    val grid = ctx.caps.grid
+    val w = Math.floor(ctx.s.width / 4.0).toInt() / grid * grid
+    val h = Math.floor(ctx.s.height / 4.0).toInt() / grid * grid
+    return w.coerceAtLeast(grid) to h.coerceAtLeast(grid)
+}
+
+internal fun addPidDecode(
+    g: GraphBuilder, ctx: GraphContext, base: String,
+    denoise: NodeRef, positivePrompt: NodeRef, seed: NodeRef,
+    vaeSource: NodeRef?, vaeField: String, outputIsIntermediate: Boolean,
+): NodeRef {
+    val decodeNodeType = pidDecodeNodeType(base)
+        ?: throw GenBuildException("PiD decoding needs a PiD decoder and a Gemma-2 encoder.")
+    val decoder = ctx.pidDecoderRecord ?: throw GenBuildException("PiD decoding needs a PiD decoder and a Gemma-2 encoder.")
+    val gemma = ctx.gemma2Record ?: throw GenBuildException("PiD decoding needs a PiD decoder and a Gemma-2 encoder.")
+    val isNative = ctx.s.pidMode == "native"
+    val gemma2Loader = g.node("gemma2_encoder_loader", "gemma2_encoder_loader") {
+        put("gemma2_model", modelIdentifier(gemma))
+    }
+    val pidLoader = g.node("pid_decoder_loader", "pid_decoder_loader") {
+        put("pid_decoder_model", modelIdentifier(decoder))
+    }
+    val pidDecode = g.node("pid_decode", decodeNodeType, fixedId = if (isNative) "canvas_output" else null) {
+        if (isNative) put("is_intermediate", outputIsIntermediate)
+        put("num_inference_steps", ctx.s.pidSteps)
+        put("use_cache", false)
+    }
+    g.edge(denoise, "latents", pidDecode, "latents")
+    g.edge(positivePrompt, "value", pidDecode, "prompt")
+    g.edge(gemma2Loader, "gemma2_encoder", pidDecode, "gemma2_encoder")
+    g.edge(pidLoader, "pid_decoder", pidDecode, "pid_decoder")
+    g.edge(seed, "value", pidDecode, "seed")
+    if (vaeSource != null && decodeNodeType in PID_DECODE_VAE_INPUT) {
+        g.edge(vaeSource, vaeField, pidDecode, "vae")
+    }
+    if (isNative) return pidDecode
+    // Fit returns the exact requested dimensions after 4x decode.
+    val resize = g.node("canvas_output", "img_resize", fixedId = "canvas_output") {
+        put("is_intermediate", outputIsIntermediate)
+        put("height", ctx.s.height)
+        put("width", ctx.s.width)
+        put("use_cache", false)
+    }
+    g.edge(pidDecode, "image", resize, "image")
+    return resize
 }
 
 /** FLUX_REDUX_INFLUENCE (graph.ts:171-177). */

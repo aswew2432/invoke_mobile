@@ -10,6 +10,10 @@ data class ControlPick(
     val weight: Double = 1.0,
     val begin: Double = 0.0,
     val end: Double = 1.0,
+    /** addControlLayers.ts CONTROL_ADAPTER_KINDS: controlnet | t2i_adapter | control_lora | z_image_control | anima_lllite | qwen_image_control | flux2_control */
+    val kind: String = "controlnet",
+    /** SD-family control_mode; FLUX carries instantx_control_mode instead. */
+    val mode: String? = null,
 )
 data class RefImagePick(
     val kind: String,
@@ -58,6 +62,11 @@ data class GenSettings(
     var controlNets: MutableList<ControlPick> = mutableListOf(),
     var refImages: MutableList<RefImagePick> = mutableListOf(),
     var refiner: RefinerPick? = null,
+    /** pidGraph.ts PiD decode: off | native (denoise at /4, decode 4x) | fit (decode 4x + img_resize). */
+    var pidMode: String = "off",
+    var pidSteps: Int = 4, // pid.ts:11 DEFAULT_PID_STEPS
+    var pidDecoderKey: String? = null,
+    var gemma2Key: String? = null,
     var extras: JSONObject = JSONObject(),
 ) {
     fun toJSON(): JSONObject = JSONObject()
@@ -83,9 +92,13 @@ data class GenSettings(
         .put("watermark", watermark)
         .put("useCpuNoise", useCpuNoise)
         .put("loras", JSONArray().apply { loras.forEach { put(JSONObject().put("key", it.key).put("weight", it.weight).put("lowNoiseWeight", it.lowNoiseWeight ?: JSONObject.NULL).put("target", it.target ?: JSONObject.NULL)) } })
-        .put("controlNets", JSONArray().apply { controlNets.forEach { put(JSONObject().put("modelKey", it.modelKey).put("imageName", it.imageName).put("weight", it.weight).put("begin", it.begin).put("end", it.end)) } })
+        .put("controlNets", JSONArray().apply { controlNets.forEach { put(JSONObject().put("modelKey", it.modelKey).put("imageName", it.imageName).put("weight", it.weight).put("begin", it.begin).put("end", it.end).put("kind", it.kind).put("mode", it.mode ?: JSONObject.NULL)) } })
         .put("refImages", JSONArray().apply { refImages.forEach { put(JSONObject().put("kind", it.kind).put("imageName", it.imageName).put("modelKey", it.modelKey ?: JSONObject.NULL).put("weight", it.weight).put("method", it.method ?: JSONObject.NULL).put("begin", it.begin).put("end", it.end).put("styleStrength", it.styleStrength)) } })
         .put("refiner", refiner?.let { JSONObject().put("modelKey", it.modelKey).put("start", it.start).put("steps", it.steps).put("cfg", it.cfg).put("scheduler", it.scheduler ?: JSONObject.NULL).put("posAesthetic", it.posAesthetic).put("negAesthetic", it.negAesthetic) } ?: JSONObject.NULL)
+        .put("pidMode", pidMode)
+        .put("pidSteps", pidSteps)
+        .put("pidDecoderKey", pidDecoderKey ?: JSONObject.NULL)
+        .put("gemma2Key", gemma2Key ?: JSONObject.NULL)
         .put("extras", extras)
 
     companion object {
@@ -142,6 +155,8 @@ data class GenSettings(
                             weight = c.optDouble("weight", 1.0),
                             begin = c.optDouble("begin", 0.0),
                             end = c.optDouble("end", 1.0),
+                            kind = c.optString("kind", "controlnet"),
+                            mode = if (c.has("mode") && !c.isNull("mode")) c.optString("mode") else null,
                         )
                     )
                 }
@@ -164,6 +179,10 @@ data class GenSettings(
                     )
                 }
             }
+            s.pidMode = o.optString("pidMode", "off")
+            s.pidSteps = o.optInt("pidSteps", 4)
+            if (o.has("pidDecoderKey") && !o.isNull("pidDecoderKey")) s.pidDecoderKey = o.optString("pidDecoderKey")
+            if (o.has("gemma2Key") && !o.isNull("gemma2Key")) s.gemma2Key = o.optString("gemma2Key")
             if (o.has("refiner") && !o.isNull("refiner")) {
                 val r = o.optJSONObject("refiner")
                 if (r != null) {

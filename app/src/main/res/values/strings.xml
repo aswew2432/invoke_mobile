@@ -316,4 +316,21 @@
     <string name="gen_invoke">Invoke</string>
     <string name="gen_invoking">Invoking…</string>
     <string name="gen_error_title">Server error</string>
+    <string name="gen_control_kind">Control adapter kind</string>
+    <string name="gen_control_mode">Control mode</string>
+    <string name="gen_pid">PiD decode</string>
+    <string name="gen_pid_mode">PiD mode</string>
+    <string name="gen_pid_off">Off</string>
+    <string name="gen_pid_native">Native (denoise at ¼ size, decode 4×)</string>
+    <string name="gen_pid_fit">Fit (decode 4× then resize)</string>
+    <string name="gen_pid_steps">PiD steps: %1$d</string>
+    <string name="gen_pid_decoder">PiD decoder</string>
+    <string name="gen_gemma2">Gemma-2 encoder</string>
+    <string name="gen_family_extras">Family settings</string>
+    <string name="gen_rebalance">Conditioning rebalance</string>
+    <string name="gen_rebalance_multiplier">Rebalance multiplier</string>
+    <string name="gen_seed_variance">Seed variance</string>
+    <string name="gen_randomize_percent">Randomize percent</string>
+    <string name="gen_strength">Strength</string>
+    <string name="gen_shift">Shift</string>
 </resources>

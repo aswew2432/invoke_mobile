@@ -42,6 +42,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
+import org.json.JSONObject
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -151,9 +152,13 @@ fun GenerationScreen(viewModel: InvokeViewModel) {
             AdvancedToggles(state, caps, controller)
             LoraSection(state, controller)
             ReferenceSection(viewModel, state, controller)
-            if (sel.base in listOf("sd-1", "sd-2", "sdxl")) {
-                ControlNetSection(viewModel, state, controller)
+            if (caps.controlKinds.isNotEmpty()) {
+                ControlNetSection(viewModel, state, caps, controller)
             }
+            if (com.invoke.mobile.data.generation.pidDecodeNodeType(sel.base) != null) {
+                PidSection(state, controller)
+            }
+            FamilyExtrasSection(state, caps, controller)
             if (sel.base == "sdxl") {
                 RefinerSection(state, controller)
             }
@@ -437,6 +442,15 @@ private fun ToggleRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
 }
 
 @Composable
+private fun SliderRow(label: String, value: Float, range: ClosedFloatingPointRange<Float>, onChange: (Float) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Text(label, style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.width(8.dp))
+        Slider(value = value, onValueChange = onChange, valueRange = range)
+    }
+}
+
+@Composable
 private fun LoraSection(state: GenerationUiState, controller: com.invoke.mobile.ui.generation.GenerationController) {
     val loras = state.candidates.loras
     if (loras.isEmpty()) return
@@ -578,25 +592,47 @@ private fun kindLabel(kind: String): String = when (kind) {
 private fun ControlNetSection(
     viewModel: InvokeViewModel,
     state: GenerationUiState,
+    caps: com.invoke.mobile.data.generation.FamilyCaps,
     controller: com.invoke.mobile.ui.generation.GenerationController,
 ) {
-    val controlnets = state.models.filter { it.type == "controlnet" && it.base == state.selected?.base }
-    if (controlnets.isEmpty()) return
+    val kinds = caps.controlKinds
+    if (kinds.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.gen_controlnet), style = MaterialTheme.typography.titleSmall)
         var picking by remember { mutableStateOf(false) }
-        var chosenModel by remember(state.selected?.key) { mutableStateOf(controlnets.firstOrNull()?.key) }
-        val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-            picking = false
-            if (uri != null) {
-                viewModel.uploadGenerationReference(listOf(uri), "controlnet", isControl = true, controlModelKey = chosenModel)
+        var chosenModel by remember(state.selected?.key) { mutableStateOf<String?>(null) }
+        var kindIndex by remember(state.selected?.key) { mutableStateOf(0) }
+        val kind = kinds[kindIndex.coerceIn(0, kinds.lastIndex)]
+        // addControlLayers kind → model type: only control_lora has its own model type.
+        val pool = if (kind == "control_lora") state.candidates.controlLoras else state.candidates.controlAdapters
+        if (pool.isEmpty() && state.selected != null) return@Column
+        controller.pendingControlKind = kind
+        PickerField(
+            label = stringResource(R.string.gen_control_kind),
+            value = kind,
+            options = kinds.map { it to controlKindLabel(it) },
+        ) { pick -> kindIndex = kinds.indexOf(pick).coerceAtLeast(0) }
+        if (kind == "controlnet") {
+            PickerField(
+                label = stringResource(R.string.gen_control_mode),
+                value = "balanced",
+                options = listOf("balanced" to "balanced", "more_prompt" to "more prompt", "more_adaptive" to "more adaptive"),
+            ) { pick ->
+                // The mode applies to control layers added from now on.
+                controller.pendingControlMode = pick
             }
         }
         PickerField(
             label = stringResource(R.string.gen_controlnet_model),
             value = chosenModel ?: "",
-            options = controlnets.mapNotNull { m -> m.key?.let { it to m.name } },
+            options = pool.mapNotNull { m -> m.key?.let { it to m.name } },
         ) { pick -> chosenModel = pick }
+        val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+            picking = false
+            if (uri != null) {
+                viewModel.uploadGenerationReference(listOf(uri), kind, isControl = true, controlModelKey = chosenModel)
+            }
+        }
         OutlinedButton(onClick = {
             if (chosenModel != null) {
                 picking = true
@@ -613,7 +649,9 @@ private fun ControlNetSection(
                     modifier = Modifier.size(56.dp),
                 )
                 Column(Modifier.weight(1f)) {
-                    val name = controlnets.firstOrNull { it.key == control.modelKey }?.name ?: control.modelKey
+                    val models = if (control.kind == "control_lora") state.candidates.controlLoras else state.candidates.controlAdapters
+                    val name = models.firstOrNull { it.key == control.modelKey }?.name ?: control.modelKey
+                    Text(controlKindLabel(control.kind), style = MaterialTheme.typography.labelSmall)
                     Text(name, style = MaterialTheme.typography.labelSmall)
                     Text("${stringResource(R.string.gen_weight)}: ${control.weight}", style = MaterialTheme.typography.labelSmall)
                     Slider(
@@ -625,6 +663,123 @@ private fun ControlNetSection(
                 IconButton(onClick = { controller.removeControl(index) }) {
                     Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.gen_remove))
                 }
+            }
+        }
+    }
+}
+
+private fun controlKindLabel(kind: String): String = when (kind) {
+    "controlnet" -> "ControlNet"
+    "t2i_adapter" -> "T2I Adapter"
+    "control_lora" -> "Control LoRA"
+    "z_image_control" -> "Z-Image Control"
+    "anima_lllite" -> "ControlNet-LLLite"
+    "qwen_image_control" -> "Qwen-Image Control"
+    "flux2_control" -> "FLUX.2 Control"
+    else -> kind
+}
+
+/** pidGraph.ts PiD decode: replaces the VAE decode with a caption-conditioned 4x decode. */
+@Composable
+private fun PidSection(
+    state: GenerationUiState,
+    controller: com.invoke.mobile.ui.generation.GenerationController,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.gen_pid), style = MaterialTheme.typography.titleSmall)
+        PickerField(
+            label = stringResource(R.string.gen_pid_mode),
+            value = state.settings.pidMode,
+            options = listOf(
+                "off" to stringResource(R.string.gen_pid_off),
+                "native" to stringResource(R.string.gen_pid_native),
+                "fit" to stringResource(R.string.gen_pid_fit),
+            ),
+        ) { pick -> controller.updateSettings { it.pidMode = pick } }
+        if (state.settings.pidMode != "off") {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.gen_pid_steps, state.settings.pidSteps), style = MaterialTheme.typography.labelMedium)
+                Slider(
+                    value = state.settings.pidSteps.toFloat(),
+                    onValueChange = { v -> controller.updateSettings { it.pidSteps = v.toInt().coerceIn(1, 16) } },
+                    valueRange = 1f..16f,
+                    steps = 14,
+                )
+            }
+            val decoders = state.candidates.pidDecoders
+            if (decoders.isEmpty()) {
+                Text(stringResource(R.string.gen_missing_component, "PiD Decoder"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.gen_missing_component, "Gemma-2 Encoder"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            } else {
+                PickerField(
+                    label = stringResource(R.string.gen_pid_decoder),
+                    value = state.settings.pidDecoderKey ?: "",
+                    options = listOf("" to stringResource(R.string.gen_none)) + decoders.mapNotNull { m -> m.key?.let { it to m.name } },
+                ) { pick -> controller.updateSettings { it.pidDecoderKey = pick.ifBlank { null } } }
+                PickerField(
+                    label = stringResource(R.string.gen_gemma2),
+                    value = state.settings.gemma2Key ?: "",
+                    options = listOf("" to stringResource(R.string.gen_none)) + state.candidates.gemma2Encoders.mapNotNull { m -> m.key?.let { it to m.name } },
+                ) { pick -> controller.updateSettings { it.gemma2Key = pick.ifBlank { null } } }
+            }
+        }
+    }
+}
+
+/** Family-specific denoise settings (Krea-2 rebalance/seed variance, Z-Image seed variance/shift). */
+@Composable
+private fun FamilyExtrasSection(
+    state: GenerationUiState,
+    caps: com.invoke.mobile.data.generation.FamilyCaps,
+    controller: com.invoke.mobile.ui.generation.GenerationController,
+) {
+    val base = state.selected?.base ?: return
+    val isKrea2 = base == "krea-2"
+    val isZImage = base == "z-image"
+    if (!isKrea2 && !isZImage) return
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.gen_family_extras), style = MaterialTheme.typography.titleSmall)
+        if (isKrea2) {
+            ToggleRow(stringResource(R.string.gen_rebalance), state.settings.extras.optBoolean("krea2RebalanceEnabled", false)) { v ->
+                controller.updateSettings { it.extras.put("krea2RebalanceEnabled", v) }
+            }
+            if (state.settings.extras.optBoolean("krea2RebalanceEnabled", false)) {
+                SliderRow(stringResource(R.string.gen_rebalance_multiplier), state.settings.extras.optDouble("krea2RebalanceMultiplier", 1.0).toFloat(), 0f..2f) { v ->
+                    controller.updateSettings { it.extras.put("krea2RebalanceMultiplier", v.toDouble()) }
+                }
+            }
+            ToggleRow(stringResource(R.string.gen_seed_variance), state.settings.extras.optBoolean("krea2SeedVarianceEnabled", false)) { v ->
+                controller.updateSettings { it.extras.put("krea2SeedVarianceEnabled", v) }
+            }
+            if (state.settings.extras.optBoolean("krea2SeedVarianceEnabled", false)) {
+                SliderRow(stringResource(R.string.gen_randomize_percent), state.settings.extras.optDouble("krea2SeedVarianceRandomizePercent", 15.0).toFloat(), 0f..100f) { v ->
+                    controller.updateSettings { it.extras.put("krea2SeedVarianceRandomizePercent", v.toDouble()) }
+                }
+                SliderRow(stringResource(R.string.gen_strength), state.settings.extras.optDouble("krea2SeedVarianceStrength", 0.2).toFloat(), 0f..1f) { v ->
+                    controller.updateSettings { it.extras.put("krea2SeedVarianceStrength", v.toDouble()) }
+                }
+            }
+        }
+        if (isZImage) {
+            ToggleRow(stringResource(R.string.gen_seed_variance), state.settings.extras.optBoolean("zImageSeedVarianceEnabled", false)) { v ->
+                controller.updateSettings { it.extras.put("zImageSeedVarianceEnabled", v) }
+            }
+            if (state.settings.extras.optBoolean("zImageSeedVarianceEnabled", false)) {
+                SliderRow(stringResource(R.string.gen_randomize_percent), state.settings.extras.optDouble("zImageSeedVarianceRandomizePercent", 15.0).toFloat(), 0f..100f) { v ->
+                    controller.updateSettings { it.extras.put("zImageSeedVarianceRandomizePercent", v.toDouble()) }
+                }
+                SliderRow(stringResource(R.string.gen_strength), state.settings.extras.optDouble("zImageSeedVarianceStrength", 0.2).toFloat(), 0f..1f) { v ->
+                    controller.updateSettings { it.extras.put("zImageSeedVarianceStrength", v.toDouble()) }
+                }
+            }
+            val shift = if (state.settings.extras.has("zImageShift") && !state.settings.extras.isNull("zImageShift"))
+                state.settings.extras.optDouble("zImageShift").toString() else ""
+            PickerField(
+                label = stringResource(R.string.gen_shift),
+                value = shift,
+                options = listOf("" to "auto") + (1..8).map { it.toString() to it.toString() },
+            ) { pick ->
+                controller.updateSettings { it.extras.put("zImageShift", if (pick.isBlank()) JSONObject.NULL else pick.toDouble()) }
             }
         }
     }
