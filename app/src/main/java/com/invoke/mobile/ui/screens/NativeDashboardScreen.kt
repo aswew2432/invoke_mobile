@@ -84,15 +84,18 @@ fun NativeDashboardScreen(
     val dashboard by viewModel.dashboard.collectAsState()
     val profile by viewModel.activeProfile.collectAsState()
     val isOnline by viewModel.isOnline.collectAsState()
-    var viewerItem by remember { mutableStateOf<GalleryItem?>(null) }
+    var viewerIndex by remember { mutableStateOf<Int?>(null) }
 
     LaunchedEffect(Unit) { viewModel.refreshDashboard() }
 
-    GalleryViewerDialog(
-        item = viewerItem,
-        viewModel = viewModel,
-        onDismiss = { viewerItem = null },
-    )
+    viewerIndex?.let { index ->
+        GalleryViewerDialog(
+            items = dashboard.recent,
+            initialIndex = index,
+            viewModel = viewModel,
+            onDismiss = { viewerIndex = null },
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -231,7 +234,7 @@ fun NativeDashboardScreen(
                         Card(
                             modifier = Modifier
                                 .size(120.dp)
-                                .clickable { viewerItem = item },
+                                .clickable { viewerIndex = dashboard.recent.indexOf(item) },
                         ) {
                             MediaThumb(
                                 url = item.thumbnailUrl,

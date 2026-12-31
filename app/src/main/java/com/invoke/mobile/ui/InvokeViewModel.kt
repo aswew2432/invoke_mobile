@@ -22,11 +22,13 @@ import com.invoke.mobile.data.UploadOutcome
 import com.invoke.mobile.data.api.GalleryItem
 import com.invoke.mobile.data.api.InvokeApi
 import com.invoke.mobile.data.api.InvokeApiException
+import com.invoke.mobile.data.api.BoardInfo
 import com.invoke.mobile.data.api.ModelInfo
 import com.invoke.mobile.data.api.QueueItem
 import com.invoke.mobile.data.api.QueueStatus
 import com.invoke.mobile.service.GenerationMonitorService
 import com.invoke.mobile.service.GenerationStateBus
+import com.invoke.mobile.util.MediaKind
 import com.invoke.mobile.util.ServerUrl
 import com.invoke.mobile.util.UrlValidation
 import com.invoke.mobile.util.UrlUtils
@@ -80,6 +82,13 @@ data class GalleryUiState(
     val mediaKind: String? = null,
     val starredOnly: Boolean = false,
     val search: String = "",
+    /** null = everything ("all"), "none" = uncategorized, otherwise a board id. */
+    val boardFilter: String? = "all",
+    val sortDescending: Boolean = true,
+    val boards: List<com.invoke.mobile.data.api.BoardInfo> = emptyList(),
+    /** Names of items selected in long-press selection mode. */
+    val selected: Set<String> = emptySet(),
+    val uploading: Boolean = false,
 )
 
 /** State of the native queue screen (list_all + status). */
@@ -140,6 +149,54 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Non-null while the "certificate not trusted" screen should be visible. */
     val certificateIssue: StateFlow<CertificateIssue?> = _certificateIssue
+
+    /**
+     * Set when a native-screen API call is rejected (401/403): the app's own sign-in screen
+     * opens. The user signs in with the same account as the web page; the token is stored
+     * encrypted and sent as a Bearer header on every API request and image load.
+     */
+    private val _authRequired = MutableStateFlow(false)
+    val authRequired: StateFlow<Boolean> = _authRequired
+
+    fun dismissSignIn() {
+        _authRequired.value = false
+    }
+
+    fun requestSignIn() {
+        _authRequired.value = true
+    }
+
+    fun login(identifier: String, password: String) {
+        val server = currentServerUrl() ?: return
+        val profile = activeProfile.value ?: return
+        if (identifier.isBlank() || password.isBlank()) {
+            emit(ToastEvent.Res(R.string.error_login_failed))
+            return
+        }
+        launchGuarded {
+            try {
+                val token = invokeApi.login(server, identifier.trim(), password)
+                secureStore.setToken(profile.id, token)
+                // Keep the credentials so future sessions can sign in automatically.
+                secureStore.setLogin(profile.id, identifier.trim(), password)
+                _authRequired.value = false
+                emit(ToastEvent.Res(R.string.login_success_toast))
+                loadGalleryPage(reset = true)
+                refreshBoards()
+                refreshDashboard()
+            } catch (e: InvokeApiException) {
+                if (e.httpCode == 403) {
+                    // Single-user server: no login needed (or required) — just carry on.
+                    _authRequired.value = false
+                    emit(ToastEvent.Res(R.string.login_not_needed_toast))
+                } else {
+                    emit(ToastEvent.Res(R.string.error_login_failed))
+                }
+            } catch (_: Exception) {
+                emit(ToastEvent.Res(R.string.error_login_failed))
+            }
+        }
+    }
 
     private val _events = MutableSharedFlow<ToastEvent>(extraBufferCapacity = 16)
     val events: SharedFlow<ToastEvent> = _events
@@ -343,6 +400,8 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
                     mediaKind = current.mediaKind,
                     starred = if (current.starredOnly) true else null,
                     search = current.search.takeIf { it.isNotBlank() },
+                    orderDir = if (current.sortDescending) "DESC" else "ASC",
+                    boardId = current.boardFilter,
                 )
                 _gallery.value = current.copy(
                     items = if (reset) page.items else (current.items + page.items).distinctBy { it.name },
@@ -351,7 +410,13 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
                     loadingMore = false,
                     hasMore = page.hasMore,
                     error = null,
+                    selected = current.selected.filter { name ->
+                        (if (reset) page.items else current.items).any { it.name == name }
+                    }.toSet(),
                 )
+            } catch (e: InvokeApiException) {
+                _gallery.value = _gallery.value.copy(loading = false, loadingMore = false, error = e.message)
+                if (e.httpCode == 401 || e.httpCode == 403) _authRequired.value = true else routeNativeError(e)
             } catch (e: Exception) {
                 _gallery.value = _gallery.value.copy(loading = false, loadingMore = false, error = e.message)
                 routeNativeError(e)
@@ -359,13 +424,307 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Stars/unstars an image (POST api/v1/images/star|unstar). Videos have no star route. */
-    fun toggleStar(item: GalleryItem) {
-        if (item.isVideo) return
+    // --- Gallery: boards ---
+
+    fun refreshBoards() {
         val server = currentServerUrl() ?: return
         launchGuarded {
             try {
-                invokeApi.setImagesStarred(server, listOf(item.name), !item.starred)
+                _gallery.value = _gallery.value.copy(boards = invokeApi.boards(server))
+            } catch (e: InvokeApiException) {
+                if (e.httpCode == 401 || e.httpCode == 403) _authRequired.value = true else routeNativeError(e)
+            } catch (_: Exception) {
+                // Boards are a filter source; the grid still works if they fail.
+            }
+        }
+    }
+
+    fun setBoardFilter(boardId: String?) {
+        _gallery.value = _gallery.value.copy(boardFilter = boardId)
+        loadGalleryPage(reset = true)
+    }
+
+    fun toggleSortOrder() {
+        _gallery.value = _gallery.value.copy(sortDescending = !_gallery.value.sortDescending)
+        loadGalleryPage(reset = true)
+    }
+
+    fun createBoard(name: String) {
+        val server = currentServerUrl() ?: return
+        if (name.isBlank()) return
+        launchGuarded {
+            try {
+                val board = invokeApi.createBoard(server, name.trim())
+                _gallery.value = _gallery.value.copy(
+                    boards = _gallery.value.boards + board,
+                    boardFilter = board.boardId,
+                )
+                loadGalleryPage(reset = true)
+                emit(ToastEvent.Res(R.string.board_created_toast, listOf(board.name)))
+            } catch (e: InvokeApiException) {
+                if (e.httpCode == 401 || e.httpCode == 403) _authRequired.value = true else routeNativeError(e)
+            } catch (e: Exception) {
+                routeNativeError(e)
+            }
+        }
+    }
+
+    /** Creates a board and immediately moves the selected images into it (move-mode "new board"). */
+    fun createBoardAndMoveSelected(name: String) {
+        val server = currentServerUrl() ?: return
+        if (name.isBlank()) return
+        val selected = _gallery.value.selected
+        val imageNames = _gallery.value.items.filter { it.name in selected && !it.isVideo }.map { it.name }
+        val videoSkipped = _gallery.value.items.count { it.name in selected && it.isVideo }
+        launchGuarded {
+            try {
+                val board = invokeApi.createBoard(server, name.trim())
+                if (imageNames.isNotEmpty()) invokeApi.moveImagesToBoard(server, board.boardId, imageNames)
+                _gallery.value = _gallery.value.copy(
+                    boards = _gallery.value.boards + board,
+                    selected = emptySet(),
+                )
+                if (videoSkipped > 0) {
+                    emit(ToastEvent.Res(R.string.gallery_moved_videos_skipped, listOf(videoSkipped.toString())))
+                } else {
+                    emit(ToastEvent.Res(R.string.gallery_moved_toast, listOf(imageNames.size.toString())))
+                }
+                loadGalleryPage(reset = true)
+            } catch (e: InvokeApiException) {
+                if (e.httpCode == 401 || e.httpCode == 403) _authRequired.value = true else routeNativeError(e)
+            } catch (e: Exception) {
+                routeNativeError(e)
+            }
+        }
+    }
+
+    fun renameBoard(boardId: String, name: String) {        val server = currentServerUrl() ?: return
+        if (name.isBlank()) return
+        launchGuarded {
+            try {
+                invokeApi.renameBoard(server, boardId, name.trim())
+                _gallery.value = _gallery.value.copy(
+                    boards = _gallery.value.boards.map {
+                        if (it.boardId == boardId) it.copy(name = name.trim()) else it
+                    },
+                )
+                emit(ToastEvent.Res(R.string.board_renamed_toast))
+            } catch (e: InvokeApiException) {
+                if (e.httpCode == 401 || e.httpCode == 403) _authRequired.value = true else routeNativeError(e)
+            } catch (e: Exception) {
+                routeNativeError(e)
+            }
+        }
+    }
+
+    // --- Gallery: selection actions ---
+
+    fun toggleSelected(name: String) {
+        val selected = _gallery.value.selected
+        _gallery.value = _gallery.value.copy(
+            selected = if (name in selected) selected - name else selected + name,
+        )
+    }
+
+    fun clearSelection() {
+        _gallery.value = _gallery.value.copy(selected = emptySet())
+    }
+
+    /** Stars/unstars the selected images and videos (each has its own star route). */
+    fun starSelected() {
+        val server = currentServerUrl() ?: return
+        val selected = _gallery.value.selected
+        if (selected.isEmpty()) return
+        val imageNames = _gallery.value.items.filter { it.name in selected && !it.isVideo }.map { it.name }
+        val videoNames = _gallery.value.items.filter { it.name in selected && it.isVideo }.map { it.name }
+        val anyUnstarred = _gallery.value.items.any { it.name in selected && !it.starred }
+        launchGuarded {
+            try {
+                invokeApi.setMediaStarred(server, imageNames, videoNames, anyUnstarred)
+                _gallery.value = _gallery.value.copy(
+                    items = _gallery.value.items.map { if (it.name in selected) it.copy(starred = anyUnstarred) else it },
+                    selected = emptySet(),
+                )
+                emit(ToastEvent.Res(if (anyUnstarred) R.string.gallery_starred_toast else R.string.gallery_unstarred_toast))
+            } catch (e: InvokeApiException) {
+                if (e.httpCode == 401 || e.httpCode == 403) _authRequired.value = true else routeNativeError(e)
+            } catch (e: Exception) {
+                routeNativeError(e)
+            }
+        }
+    }
+
+    /**
+     * Moves the selected items into a board ("none" removes them from any board).
+     * The server API moves images (board_images/batch) but only copies videos
+     * (videos/copy — there is no video-move route), so videos are skipped and the
+     * user is told honestly rather than silently copying them.
+     */
+    fun moveSelectedToBoard(boardId: String?) {
+        val server = currentServerUrl() ?: return
+        val selected = _gallery.value.selected
+        if (selected.isEmpty()) return
+        val imageNames = _gallery.value.items.filter { it.name in selected && !it.isVideo }.map { it.name }
+        val videoSkipped = _gallery.value.items.count { it.name in selected && it.isVideo }
+        launchGuarded {
+            try {
+                if (imageNames.isNotEmpty()) {
+                    if (boardId == null) {
+                        invokeApi.removeImagesFromBoards(server, imageNames)
+                    } else {
+                        invokeApi.moveImagesToBoard(server, boardId, imageNames)
+                    }
+                }
+                _gallery.value = _gallery.value.copy(selected = emptySet())
+                if (videoSkipped > 0) {
+                    emit(ToastEvent.Res(R.string.gallery_moved_videos_skipped, listOf(videoSkipped.toString())))
+                } else {
+                    emit(ToastEvent.Res(R.string.gallery_moved_toast, listOf(imageNames.size.toString())))
+                }
+                loadGalleryPage(reset = true)
+                refreshBoards()
+            } catch (e: InvokeApiException) {
+                if (e.httpCode == 401 || e.httpCode == 403) _authRequired.value = true else routeNativeError(e)
+            } catch (e: Exception) {
+                routeNativeError(e)
+            }
+        }
+    }
+
+    fun deleteSelected() {
+        val server = currentServerUrl() ?: return
+        val selected = _gallery.value.selected
+        if (selected.isEmpty()) return
+        val imageNames = _gallery.value.items.filter { it.name in selected && !it.isVideo }.map { it.name }
+        val videoNames = _gallery.value.items.filter { it.name in selected && it.isVideo }.map { it.name }
+        val names = imageNames + videoNames
+        launchGuarded {
+            try {
+                invokeApi.deleteMedia(server, imageNames, videoNames)
+                _gallery.value = _gallery.value.copy(
+                    items = _gallery.value.items.filterNot { it.name in names },
+                    total = (_gallery.value.total - names.size).coerceAtLeast(0),
+                    selected = emptySet(),
+                )
+                emit(ToastEvent.Res(R.string.gallery_deleted_toast, listOf(names.size.toString())))
+                refreshBoards()
+            } catch (e: InvokeApiException) {
+                if (e.httpCode == 401 || e.httpCode == 403) _authRequired.value = true else routeNativeError(e)
+            } catch (e: Exception) {
+                routeNativeError(e)
+            }
+        }
+    }
+
+    /** Saves every selected item to Pictures/Invoke / Movies/Invoke. */
+    fun saveSelected() {
+        val server = currentServerUrl() ?: return
+        val selected = _gallery.value.selected
+        if (selected.isEmpty()) return
+        launchGuarded {
+            var saved = 0
+            _gallery.value.items.filter { it.name in selected }.forEach { item ->
+                val kind = if (item.isVideo) UrlUtils.guessMediaKind(item.fullUrl, null) else MediaKind.IMAGE
+                val outcome = mediaRepository.download(server, item.fullUrl, kind, item.name)
+                if (outcome is com.invoke.mobile.data.SaveOutcome.Saved) saved++
+            }
+            _gallery.value = _gallery.value.copy(selected = emptySet())
+            if (saved > 0) {
+                emit(ToastEvent.Res(R.string.download_batch_done, listOf(saved.toString())))
+            } else {
+                emit(ToastEvent.Res(R.string.download_batch_empty))
+            }
+        }
+    }
+
+    /** Downloads every selected item and opens the system share sheet on the first one. */
+    fun shareSelected(context: android.content.Context) {
+        val server = currentServerUrl() ?: return
+        val selected = _gallery.value.selected
+        if (selected.isEmpty()) return
+        launchGuarded {
+            var firstUri: android.net.Uri? = null
+            var firstKind: MediaKind? = null
+            var saved = 0
+            _gallery.value.items.filter { it.name in selected }.forEach { item ->
+                val kind = if (item.isVideo) UrlUtils.guessMediaKind(item.fullUrl, null) else MediaKind.IMAGE
+                val outcome = mediaRepository.download(server, item.fullUrl, kind, item.name)
+                if (outcome is com.invoke.mobile.data.SaveOutcome.Saved) {
+                    saved++
+                    if (firstUri == null) {
+                        firstUri = outcome.shareableUri
+                        firstKind = outcome.kind
+                    }
+                }
+            }
+            _gallery.value = _gallery.value.copy(selected = emptySet())
+            if (saved > 0) {
+                emit(ToastEvent.Res(R.string.download_batch_done, listOf(saved.toString())))
+                val uri = firstUri
+                val kind = firstKind
+                if (uri != null && kind != null) mediaRepository.share(context, uri, kind)
+            } else {
+                emit(ToastEvent.Res(R.string.download_batch_empty))
+            }
+        }
+    }
+
+    /** Uploads pictures/videos from the phone into the server's USER category. */
+    fun uploadFromPhone(uris: List<android.net.Uri>) {
+        val server = currentServerUrl() ?: return
+        if (uris.isEmpty()) return
+        _gallery.value = _gallery.value.copy(uploading = true)
+        launchGuarded {
+            try {
+                when (val outcome = mediaRepository.uploadMedia(server, uris)) {
+                    is com.invoke.mobile.data.UploadOutcome.Success -> {
+                        emit(ToastEvent.Res(R.string.upload_success, listOf(outcome.uploaded.toString())))
+                        loadGalleryPage(reset = true)
+                    }
+                    is com.invoke.mobile.data.UploadOutcome.NeedsSignIn -> {
+                        _authRequired.value = true
+                        emit(ToastEvent.Res(R.string.gallery_upload_needs_signin))
+                    }
+                    is com.invoke.mobile.data.UploadOutcome.Failure ->
+                        emit(ToastEvent.Res(R.string.upload_failed, listOf(outcome.detail)))
+                }
+            } finally {
+                _gallery.value = _gallery.value.copy(uploading = false)
+            }
+        }
+    }
+
+    /** Generation details for the viewer (metadata dict + workflow display name). */
+    data class ImageDetails(val metadataRows: List<Pair<String, String>>, val workflowName: String?)
+
+    suspend fun loadItemDetails(item: GalleryItem): ImageDetails {
+        val server = currentServerUrl() ?: return ImageDetails(emptyList(), null)
+        val metadata = try {
+            invokeApi.imageMetadata(server, item.name)
+        } catch (_: Exception) {
+            null
+        }
+        val workflowName = try {
+            invokeApi.imageWorkflowName(server, item.name)
+        } catch (_: Exception) {
+            null
+        }
+        return ImageDetails(
+            metadataRows = metadata?.let { com.invoke.mobile.data.api.InvokeApiParsing.parseMetadataRows(it) } ?: emptyList(),
+            workflowName = workflowName,
+        )
+    }
+
+    /** Stars/unstars an image (POST api/v1/images/star|unstar). Videos have no star route. */
+    fun toggleStar(item: GalleryItem) {
+        val server = currentServerUrl() ?: return
+        launchGuarded {
+            try {
+                if (item.isVideo) {
+                    invokeApi.setMediaStarred(server, emptyList(), listOf(item.name), !item.starred)
+                } else {
+                    invokeApi.setMediaStarred(server, listOf(item.name), emptyList(), !item.starred)
+                }
                 _gallery.value = _gallery.value.copy(
                     items = _gallery.value.items.map {
                         if (it.name == item.name) it.copy(starred = !item.starred) else it

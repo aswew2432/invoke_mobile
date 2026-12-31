@@ -60,6 +60,7 @@ import com.invoke.mobile.ui.i18n.isRtlLanguage
 import com.invoke.mobile.ui.screens.GalleryScreen
 import com.invoke.mobile.ui.screens.HomeScreen
 import com.invoke.mobile.ui.screens.LockScreen
+import com.invoke.mobile.ui.screens.LoginScreen
 import com.invoke.mobile.ui.screens.NativeDashboardScreen
 import com.invoke.mobile.ui.screens.QueueScreen
 import com.invoke.mobile.ui.screens.SettingsScreen
@@ -324,6 +325,17 @@ class MainActivity : FragmentActivity() {
                                         serversOpen = true
                                     }
                                 },
+                            )
+                        }
+                    }
+
+                    val authRequired by viewModel.authRequired.collectAsStateWithLifecycle()
+                    if (authRequired && certIssue == null && !locked) {
+                        Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+                            LoginScreen(
+                                serverName = activeProfile?.name ?: activeProfile?.baseUrl ?: "",
+                                onSignIn = viewModel::login,
+                                onDismiss = viewModel::dismissSignIn,
                             )
                         }
                     }
