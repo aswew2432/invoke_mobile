@@ -143,6 +143,7 @@ object Notifier {
         runCatching { NotificationManagerCompat.from(context).cancel(ID_MONITOR) }
     }
 
+    @SuppressLint("MissingPermission")
     fun notifyUploadProgress(context: Context, done: Int, total: Int) {
         if (!canNotify(context)) return
         ensureChannels(context)
