@@ -93,6 +93,20 @@ class GenerationGraphTest {
         return out
     }
 
+    /** Destination fields of edges between two nodes (e.g. prompt+style into one cond node). */
+    private fun edgeDestFields(g: JSONObject, fromNodeId: String, toNodeId: String): List<String> {
+        val out = mutableListOf<String>()
+        val edges = g.optJSONArray("edges") ?: JSONArray()
+        for (i in 0 until edges.length()) {
+            val e = edges.optJSONObject(i) ?: continue
+            val d = e.optJSONObject("destination") ?: continue
+            if (e.optJSONObject("source")?.optString("node_id") == fromNodeId && d.optString("node_id") == toNodeId) {
+                out.add(d.optString("field"))
+            }
+        }
+        return out
+    }
+
     private fun destNodes(g: JSONObject, fromNodeId: String, field: String): List<String> =
         edgeTargets(g, fromNodeId).filter { it.first == field }.map { it.second }
 
@@ -137,8 +151,8 @@ class GenerationGraphTest {
         assertEquals("sdxl_model_loader", node(g, "model_loader")!!.optString("type"))
         assertEquals("sdxl_compel_prompt", node(g, "pos_cond")!!.optString("type"))
         assertNull(node(g, "clip_skip"))
-        // graph.ts:625-630: positive_prompt feeds both prompt and style fields
-        assertTrue(destNodes(g, "positive_prompt", "style").isNotEmpty())
+        // graph.ts:625-630: positive_prompt.value feeds both prompt and style fields
+        assertTrue(edgeDestFields(g, "positive_prompt", "pos_cond").containsAll(listOf("prompt", "style")))
         // graph.ts:646-653: clip and clip2 both reach the conds
         assertTrue(destNodes(g, "model_loader", "clip2").contains("pos_cond"))
         assertTrue(destNodes(g, "model_loader", "clip").contains("pos_cond"))
