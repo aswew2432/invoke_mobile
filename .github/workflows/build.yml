@@ -42,6 +42,8 @@ jobs:
 
       - name: Diagnostics on failure
         if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           'grep' -E '^e: ' /tmp/gradle_tests.log 2>/dev/null | 'head' -n 15 | sed 's/%/%%/g' | while IFS= read -r line; do
             echo "::error title=kotlin-err::$line"
@@ -50,20 +52,34 @@ jobs:
           'grep' -E 'FAILED' /tmp/gradle_tests.log 2>/dev/null | 'head' -n 20 | sed 's/%/%%/g' | while IFS= read -r line; do
             echo "::error title=test-failed::$line"
           done
-          'python3' - <<'PY' || true
+          'python3' - <<'PY' > /tmp/failreport.md || true
           import glob, re, html, os
-          n = 0
-          files = glob.glob('app/build/test-results/testDebugUnitTest/*.xml')
-          print('xml files:', len(files))
+          lines = []
+          files = sorted(glob.glob('app/build/test-results/testDebugUnitTest/*.xml'))
+          lines.append('xml files: %d' % len(files))
           for f in files:
               s = open(f, encoding='utf-8', errors='replace').read()
+              lines.append('')
+              lines.append('### ' + os.path.basename(f))
               for m in re.finditer(r'<(?:failure|error)[^>]*?message="([^"]*)"', s):
-                  msg = html.unescape(m.group(1))[:280].replace('%', '%%')
-                  print('::error title=assert::' + msg.replace('\n', ' '))
-                  n += 1
-          if n == 0 and not files:
-              print('::error title=assert::no xml results found at ' + os.getcwd())
+                  lines.append('- MSG: ' + html.unescape(m.group(1)).replace('\n', ' ')[:500])
+              if '<failure' not in s and '<error' not in s:
+                  lines.append('- (no failure elements)')
+          tail = open('/tmp/gradle_tests.log', encoding='utf-8', errors='replace').read()[-3000:] if os.path.exists('/tmp/gradle_tests.log') else 'no log'
+          lines.append('')
+          lines.append('### gradle_tests.log tail')
+          lines.append('```')
+          lines.append(tail)
+          lines.append('```')
+          print('\n'.join(lines))
           PY
+          'head' -c 60000 /tmp/failreport.md > /tmp/failreport60k.md || true
+          PR=$('gh' pr list --head "$GITHUB_REF_NAME" --json number --jq '.[0].number' 2>/dev/null || true)
+          if [ -n "$PR" ] && [ -s /tmp/failreport60k.md ]; then
+            'gh' pr comment "$PR" --body-file /tmp/failreport60k.md || echo "::error title=report::could not comment on PR $PR"
+          else
+            echo "::error title=report::no PR or empty report (PR=$PR)"
+          fi
           'grep' -hE 'Error:|error: |Lint found' /tmp/gradle_lint.log 2>/dev/null | 'head' -n 20 | sed 's/%/%%/g' | while IFS= read -r line; do
             echo "::error title=lint-err::$line"
           done
