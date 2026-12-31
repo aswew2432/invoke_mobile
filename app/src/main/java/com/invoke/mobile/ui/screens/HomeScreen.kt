@@ -391,6 +391,7 @@ fun HomeScreen(
                             onHashChanged = { currentHash = it },
                             onDownloadRequest = { url -> viewModel.downloadUrl(url) },
                             onSaveBlob = { bytes, mime -> viewModel.saveBlob(bytes, mime) },
+                            onCertificateError = { detail -> viewModel.reportCertificateIssue(detail) },
                             onWebViewCreated = { webViewRef = it },
                         )
                     }

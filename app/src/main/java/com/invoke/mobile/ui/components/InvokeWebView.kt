@@ -51,6 +51,7 @@ fun InvokeWebView(
     onHashChanged: (String) -> Unit,
     onDownloadRequest: (String) -> Unit,
     onSaveBlob: (ByteArray, String) -> Unit,
+    onCertificateError: (String) -> Unit = {},
     onWebViewCreated: (WebView) -> Unit = {},
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -179,13 +180,16 @@ private fun makeClient(
     }
 
     override fun onReceivedSslError(view: WebView, handler: android.webkit.SslErrorHandler, error: android.net.http.SslError) {
-        // Security policy: never ignore SSL errors. Show the certificate error screen instead.
+        // Security policy: never ignore SSL errors. Block the load and surface the
+        // dedicated "certificate not trusted" screen; the user must fix trust on the device.
         handler.cancel()
-        onPageError("TLS certificate error: ${error.primaryError}")
+        onPageError(null)
+        onCertificateError(com.invoke.mobile.util.CertIssues.describeSslError(error.primaryError))
     }
 
     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-        if (request.isForMainFrame) {
+        if (request.isForMainFrame && error.errorCode != WebViewClient.ERROR_FAILED_SSL_HANDSHAKE) {
+            // SSL handshake failures are handled by onReceivedSslError above.
             onPageError(error.description?.toString() ?: error.errorCode.toString())
         }
     }

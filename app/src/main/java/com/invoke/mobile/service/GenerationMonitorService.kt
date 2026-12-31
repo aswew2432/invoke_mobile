@@ -121,6 +121,13 @@ class GenerationMonitorService : Service() {
                     )
                 }
             }
+
+            override fun onCertificateProblem(detail: String?) {
+                // The background monitor surfaces TLS trust failures in its notification;
+                // the in-app certificate screen appears next time the UI is opened.
+                GenerationStateBus.setActive(false)
+                Notifier.updateMonitor(appContext, appContext.getString(R.string.cert_title))
+            }
         }
         val newMonitor = QueueMonitor(
             server = server,

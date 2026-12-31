@@ -56,6 +56,13 @@ sealed interface ToastEvent {
     data class Text(val message: String) : ToastEvent
 }
 
+/** A TLS trust failure for a specific server profile; drives the "certificate not trusted" screen. */
+data class CertificateIssue(
+    val profileId: String?,
+    val serverName: String,
+    val message: String?,
+)
+
 class InvokeViewModel(app: Application) : AndroidViewModel(app) {
 
     private val secureStore = SecureStore(app)
@@ -97,6 +104,11 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Demo mode shows a bundled mock of the Invoke UI — no server is contacted. */
     val demoMode: StateFlow<Boolean> = _demoMode
+
+    private val _certificateIssue = MutableStateFlow<CertificateIssue?>(null)
+
+    /** Non-null while the "certificate not trusted" screen should be visible. */
+    val certificateIssue: StateFlow<CertificateIssue?> = _certificateIssue
 
     private val _events = MutableSharedFlow<ToastEvent>(extraBufferCapacity = 16)
     val events: SharedFlow<ToastEvent> = _events
@@ -227,6 +239,10 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
             override fun onConnectionChanged(connected: Boolean) {
                 if (!connected) GenerationStateBus.setActive(false)
             }
+
+            override fun onCertificateProblem(detail: String?) {
+                reportCertificateIssue(detail)
+            }
         }
         val monitor = QueueMonitor(
             server = server,
@@ -249,11 +265,36 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
                     val profile = ServerProfile.new(name.ifBlank { validated.value.displayHost }, rawUrl, isTailscale)
                     secureStore.addOrUpdate(profile)
                     _profiles.value = secureStore.profiles
-                    setActiveProfileInternal(profile)
-                    testProfile(profile.id)
+                    _connection.value = ConnectionUi.Testing
+                    // The profile is activated only after the probe succeeds, so a broken or
+                    // untrusted server never throws the user out of the setup screen.
+                    when (val result = serverProbe.probeProfile(profile, httpClient.client)) {
+                        is ProbeResult.Success -> {
+                            markReachable(profile, true)
+                            _connection.value = ConnectionUi.Ok((result as ProbeResult.Success).url)
+                            setActiveProfileInternal(profile)
+                        }
+                        is ProbeResult.Failure -> {
+                            markReachable(profile, false)
+                            _connection.value = ConnectionUi.Failed(result.errorRes, result.detail)
+                            if (result.errorRes == R.string.error_certificate) {
+                                _certificateIssue.value = CertificateIssue(
+                                    profileId = profile.id,
+                                    serverName = validated.value.displayHost,
+                                    message = result.detail,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
+    }
+
+    private fun markReachable(profile: ServerProfile, reachable: Boolean) {
+        val updated = profile.copy(lastCheckedAt = System.currentTimeMillis(), lastReachable = reachable)
+        secureStore.addOrUpdate(updated)
+        _profiles.value = secureStore.profiles
     }
 
     fun testProfile(profileId: String) {
@@ -261,17 +302,13 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             when (val result = serverProbe.probeProfile(profile, httpClient.client)) {
                 is ProbeResult.Success -> {
-                    val updated = profile.copy(lastCheckedAt = System.currentTimeMillis(), lastReachable = true)
-                    secureStore.addOrUpdate(updated)
-                    _profiles.value = secureStore.profiles
+                    markReachable(profile, true)
                     if (profileId == _activeProfile.value?.id) {
                         _connection.value = ConnectionUi.Ok((result as ProbeResult.Success).url)
                     }
                 }
                 is ProbeResult.Failure -> {
-                    val updated = profile.copy(lastCheckedAt = System.currentTimeMillis(), lastReachable = false)
-                    secureStore.addOrUpdate(updated)
-                    _profiles.value = secureStore.profiles
+                    markReachable(profile, false)
                     if (profileId == _activeProfile.value?.id) {
                         _connection.value = ConnectionUi.Failed(result.errorRes, result.detail)
                     }
@@ -305,39 +342,6 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
             httpClient.setServerUrl(currentServerUrl())
             _reloadKey.value++
             viewModelScope.launch { connectInAppMonitor() }
-        }
-    }
-
-    fun saveFromSetup(name: String, rawUrl: String, isTailscale: Boolean, onDone: (ConnectionUi) -> Unit) {
-        viewModelScope.launch {
-            val validated = UrlUtils.validate(rawUrl, R.string.error_invalid_url)
-            if (validated is UrlValidation.Invalid) {
-                val ui = ConnectionUi.Failed(validated.errorRes, null)
-                _connection.value = ui
-                onDone(ui)
-                return@launch
-            }
-            val server = (validated as UrlValidation.Valid).value
-            _connection.value = ConnectionUi.Testing
-            val profile = ServerProfile.new(name.ifBlank { server.displayHost }, rawUrl, isTailscale)
-            when (val probeResult = serverProbe.probe(server, httpClient.client)) {
-                is ProbeResult.Success -> {
-                    secureStore.addOrUpdate(profile.copy(lastCheckedAt = System.currentTimeMillis(), lastReachable = true))
-                    _profiles.value = secureStore.profiles
-                    secureStore.activeProfileId = profile.id
-                    _activeProfile.value = secureStore.activeProfile()
-                    httpClient.setServerUrl(server)
-                    val ok = ConnectionUi.Ok(server)
-                    _connection.value = ok
-                    onDone(ok)
-                    viewModelScope.launch { connectInAppMonitor() }
-                }
-                is ProbeResult.Failure -> {
-                    val failed = ConnectionUi.Failed(probeResult.errorRes, probeResult.detail)
-                    _connection.value = failed
-                    onDone(failed)
-                }
-            }
         }
     }
 
@@ -403,6 +407,61 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun clearPendingRoute() {
         _pendingRoute.value = null
+    }
+
+    // --- Certificate failures ---
+
+    /** Surfaces the "certificate not trusted" screen for the active profile (WebView / Socket.IO path). */
+    fun reportCertificateIssue(detail: String?) {
+        val profile = _activeProfile.value ?: return
+        val server = (UrlUtils.validate(profile.baseUrl, R.string.error_invalid_url) as? UrlValidation.Valid)?.value
+        _certificateIssue.value = CertificateIssue(
+            profileId = profile.id,
+            serverName = server?.displayHost ?: profile.baseUrl,
+            message = detail,
+        )
+    }
+
+    fun dismissCertificateIssue() {
+        _certificateIssue.value = null
+    }
+
+    /**
+     * Retry from the certificate screen: re-probes the affected profile with full TLS
+     * validation. Success reloads the web UI; another trust failure re-shows the screen.
+     */
+    fun retryCertificateIssue() {
+        val issue = _certificateIssue.value ?: return
+        _certificateIssue.value = null
+        viewModelScope.launch {
+            val profile = _profiles.value.firstOrNull { it.id == issue.profileId } ?: _activeProfile.value
+            if (profile == null) return@launch
+            _connection.value = ConnectionUi.Testing
+            when (val result = serverProbe.probeProfile(profile, httpClient.client)) {
+                is ProbeResult.Success -> {
+                    markReachable(profile, true)
+                    _connection.value = ConnectionUi.Ok((result as ProbeResult.Success).url)
+                    if (_activeProfile.value?.id != profile.id) {
+                        setActiveProfileInternal(profile)
+                    } else {
+                        _reloadKey.value++
+                    }
+                }
+                is ProbeResult.Failure -> {
+                    markReachable(profile, false)
+                    _connection.value = ConnectionUi.Failed(result.errorRes, result.detail)
+                    if (result.errorRes == R.string.error_certificate) {
+                        _certificateIssue.value = CertificateIssue(
+                            profileId = profile.id,
+                            serverName = issue.serverName,
+                            message = result.detail,
+                        )
+                    } else {
+                        emit(ToastEvent.Res(result.errorRes))
+                    }
+                }
+            }
+        }
     }
 
     fun handleIntent(intent: Intent?) {
