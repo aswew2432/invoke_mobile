@@ -10,8 +10,7 @@ xml files: 6
 - (no failure elements)
 
 ### TEST-com.invoke.mobile.data.generation.GenerationGraphTest.xml
-- MSG: java.lang.AssertionError: expected:<256> but was:<1024>
-  AT: at com.invoke.mobile.data.generation.GenerationGraphTest.flux2 control is rejected on klein and flux native pid halves the noise size(GenerationGraphTest.kt:700)
+- (no failure elements)
 
 ### TEST-com.invoke.mobile.util.CertIssuesTest.xml
 - (no failure elements)
@@ -21,7 +20,11 @@ xml files: 6
 
 ### gradle_tests.log tail
 ```
-d. Deprecated in Java.
+mobile/app/src/main/java/com/invoke/mobile/data/SecureStore.kt:40:13 'class MasterKey : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/invoke_mobile/invoke_mobile/app/src/main/java/com/invoke/mobile/data/SecureStore.kt:40:23 'constructor(p0: @NonNull() Context): MasterKey.Builder' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/invoke_mobile/invoke_mobile/app/src/main/java/com/invoke/mobile/data/SecureStore.kt:40:53 'class MasterKey : Any' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/invoke_mobile/invoke_mobile/app/src/main/java/com/invoke/mobile/data/SecureStore.kt:40:63 'enum class KeyScheme : Enum<MasterKey.KeyScheme!>' is deprecated. Deprecated in Java.
+w: file:///home/runner/work/invoke_mobile/invoke_mobile/app/src/main/java/com/invoke/mobile/data/SecureStore.kt:41:13 'class EncryptedSharedPreferences : Any, SharedPreferences' is deprecated. Deprecated in Java.
 w: file:///home/runner/work/invoke_mobile/invoke_mobile/app/src/main/java/com/invoke/mobile/data/SecureStore.kt:41:40 'enum class PrefKeyEncryptionScheme : Enum<EncryptedSharedPreferences.PrefKeyEncryptionScheme!>' is deprecated. Deprecated in Java.
 w: file:///home/runner/work/invoke_mobile/invoke_mobile/app/src/main/java/com/invoke/mobile/data/SecureStore.kt:42:13 'class EncryptedSharedPreferences : Any, SharedPreferences' is deprecated. Deprecated in Java.
 w: file:///home/runner/work/invoke_mobile/invoke_mobile/app/src/main/java/com/invoke/mobile/data/SecureStore.kt:42:40 'enum class PrefValueEncryptionScheme : Enum<EncryptedSharedPreferences.PrefValueEncryptionScheme!>' is deprecated. Deprecated in Java.
@@ -42,30 +45,10 @@ w: file:///home/runner/work/invoke_mobile/invoke_mobile/app/src/main/java/com/in
 > Task :app:compileDebugUnitTestKotlin
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
+> Task :app:testDebugUnitTest
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798749862292.json
 
-> Task :app:testDebugUnitTest FAILED
-
-GenerationGraphTest > flux2 control is rejected on klein and flux native pid halves the noise size FAILED
-    java.lang.AssertionError: expected:<256> but was:<1024>
-        at org.junit.Assert.fail(Assert.java:89)
-        at org.junit.Assert.failNotEquals(Assert.java:835)
-        at org.junit.Assert.assertEquals(Assert.java:120)
-        at org.junit.Assert.assertEquals(Assert.java:146)
-        at com.invoke.mobile.data.generation.GenerationGraphTest.flux2 control is rejected on klein and flux native pid halves the noise size(GenerationGraphTest.kt:700)
-
-89 tests completed, 1 failed
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798749723320.json
-
-FAILURE: Build failed with an exception.
-
-* What went wrong:
-Execution failed for task ':app:testDebugUnitTest'.
-> There were failing tests. See the report at: file:///home/runner/work/invoke_mobile/invoke_mobile/app/build/reports/tests/testDebugUnitTest/index.html
-
-* Try:
-> Run with --scan to get full insights.
-
-BUILD FAILED in 40s
+BUILD SUCCESSFUL in 47s
 26 actionable tasks: 26 executed
 
 ```
