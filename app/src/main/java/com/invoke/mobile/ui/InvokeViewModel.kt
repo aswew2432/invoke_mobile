@@ -105,11 +105,6 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
     /** Non-null while the "certificate not trusted" screen should be visible. */
     val certificateIssue: StateFlow<CertificateIssue?> = _certificateIssue
 
-    private val _certificateIssue = MutableStateFlow<CertificateIssue?>(null)
-
-    /** Non-null while the "certificate not trusted" screen should be visible. */
-    val certificateIssue: StateFlow<CertificateIssue?> = _certificateIssue
-
     private val _events = MutableSharedFlow<ToastEvent>(extraBufferCapacity = 16)
     val events: SharedFlow<ToastEvent> = _events
 
