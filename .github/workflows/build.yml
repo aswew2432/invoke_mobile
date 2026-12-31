@@ -48,17 +48,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          'grep' -E '^e: ' /tmp/gradle_tests.log 2>/dev/null | 'head' -n 15 | sed 's/%/%%/g' | while IFS= read -r line; do
+          'python3' tools/ci_report.py && echo "::error title=mark::python-ok" || echo "::error title=mark::python-fail-rc=$?"
+          'gh' api -X PUT "repos/$GITHUB_REPOSITORY/contents/ci-test-report.md" -f message="CI: test failure report" -f branch="$GITHUB_REF_NAME" -f content=@/tmp/failreport.b64 >/dev/null 2>&1 && echo "::error title=mark::upload-ok" || echo "::error title=mark::upload-fail"
+          'grep' -E '^e: ' /tmp/gradle_tests.log 2>/dev/null | 'head' -n 8 | sed 's/%/%%/g' | while IFS= read -r line; do
             echo "::error title=kotlin-err::$line"
           done
-          'grep' -E 'FAILED' /tmp/gradle_tests.log 2>/dev/null | 'head' -n 20 | sed 's/%/%%/g' | while IFS= read -r line; do
+          'grep' -E 'FAILED' /tmp/gradle_tests.log 2>/dev/null | 'head' -n 8 | sed 's/%/%%/g' | while IFS= read -r line; do
             echo "::error title=test-failed::$line"
           done
-          echo "::error title=mark::before-python"
-          'python3' tools/ci_report.py && echo "::error title=mark::python-ok rc=$?" || echo "::error title=mark::python-fail rc=$?"
-          echo "::error title=mark::after-python"
-          'gh' api -X PUT "repos/$GITHUB_REPOSITORY/contents/ci-test-report.md" -f message="CI: test failure report" -f branch="$GITHUB_REF_NAME" -f content=@/tmp/failreport.b64 >/dev/null 2>&1 && echo "::error title=mark::upload-ok" || echo "::error title=mark::upload-fail"
-          echo "::error title=mark::end"
           exit 0
 
       - name: Upload debug APK artifact
