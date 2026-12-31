@@ -714,8 +714,8 @@ fun buildKrea2Graph(ctx: GraphContext): JSONObject {
     val s = ctx.s
     val isDiffusers = ctx.isDiffusers
     if (!isDiffusers) {
-        ctx.require(componentSlots("krea-2", false).first { it.key == "qwen3VLEncoderModel" })
         ctx.requireVae("Krea-2 VAE")
+        ctx.require(componentSlots("krea-2", false).first { it.key == "qwen3VLEncoderModel" })
     }
     val g = GraphBuilder("krea2_graph")
     val (positivePrompt, negativePrompt, seed) = addPromptAndSeedNodes(g)

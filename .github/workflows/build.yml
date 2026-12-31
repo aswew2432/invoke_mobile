@@ -50,11 +50,16 @@ jobs:
             echo "::error title=test-failed::$line"
           done
           # Assertion details live in the JUnit XML results; surface each one as an annotation.
-          'grep' -hoE 'message="[^"]*"' /home/runner/work/invoke_mobile/invoke_mobile/app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | 'head' -n 30 | sed 's/%/%%/g' | while IFS= read -r line; do
-            echo "::error title=assert::$line"
+          for f in $(find "$GITHUB_WORKSPACE" -path '*test-results/testDebugUnitTest/*.xml' 2>/dev/null | 'head' -n 40); do
+            'grep' -oE '<failure[^>]*message="[^"]{0,300}' "$f" 2>/dev/null | 'head' -n 30 | sed 's/%/%%/g' | while IFS= read -r line; do
+              echo "::error title=assert::$line"
+            done
           done
-          'grep' -hE 'AssertionError|Exception|expected:|at com.invoke' /home/runner/work/invoke_mobile/invoke_mobile/app/build/reports/tests/testDebugUnitTest/classes/*.html 2>/dev/null | 'head' -n 30 | sed 's/%/%%/g' | while IFS= read -r line; do
-            echo "::error title=test-detail::$line"
+          'find' "$GITHUB_WORKSPACE" -path '*test-results/testDebugUnitTest/*.xml' -exec 'sed' -n 's/.*<failure[^>]*message="\([^"]\{0,240\}\)".*/ASSERT: \1/p' {} \; 2>/dev/null | 'head' -n 30 | sed 's/%/%%/g' | while IFS= read -r line; do
+            echo "::error title=assert2::$line"
+          done
+          'grep' -E 'AssertionError|expected:|but was:|required for this model family|Exception' /tmp/gradle_tests.log 2>/dev/null | 'head' -n 30 | sed 's/%/%%/g' | while IFS= read -r line; do
+            echo "::error title=logdetail::$line"
           done
           'grep' -hE 'Error:|error: |Lint found' /tmp/gradle_lint.log 2>/dev/null | 'head' -n 20 | sed 's/%/%%/g' | while IFS= read -r line; do
             echo "::error title=lint-err::$line"
