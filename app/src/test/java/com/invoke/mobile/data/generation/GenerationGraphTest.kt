@@ -661,7 +661,7 @@ class GenerationGraphTest {
         val minimax = fallbackCapsFor("minimax-h3-image")
         assertEquals(false, minimax.schedulerApplies)
         assertNull(minimax.coerceScheduler("euler"))
-        assertEquals("euler", minimax.scheduler) // metadata default, never sent to the denoise
+        assertEquals("euler", minimax.defaults.scheduler) // metadata default, never sent to the denoise
     }
 
     @Test
