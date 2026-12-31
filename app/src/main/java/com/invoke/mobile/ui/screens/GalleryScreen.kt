@@ -108,6 +108,7 @@ import com.invoke.mobile.ui.components.MediaThumb
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GalleryScreen(viewModel: InvokeViewModel) {
+    val context = LocalContext.current
     val gallery by viewModel.gallery.collectAsState()
     val selecting = gallery.selected.isNotEmpty()
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
@@ -206,7 +207,7 @@ fun GalleryScreen(viewModel: InvokeViewModel) {
                         IconButton(onClick = { viewModel.saveSelected() }) {
                             Icon(Icons.Filled.Download, contentDescription = stringResource(R.string.viewer_save))
                         }
-                        IconButton(onClick = { viewModel.shareSelected(LocalContext.current) }) {
+                        IconButton(onClick = { viewModel.shareSelected(context) }) {
                             Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.viewer_share))
                         }
                     },
