@@ -615,7 +615,9 @@ class GenerationGraphTest {
                 ControlPick(modelKey = "cl-1", imageName = "l.png", kind = "control_lora"),
             ),
         )
-        val g = compileGenerateGraph(ctx(model("flux"), settings = settings,
+        val t5 = JSONObject().put("key", "t5-1").put("name", "T5").put("base", "flux").put("type", "t5_encoder")
+        val clip = JSONObject().put("key", "clip-1").put("name", "CLIP").put("base", "flux").put("type", "clip_embed")
+        val g = compileGenerateGraph(ctx(model("flux"), vae = vae("flux"), components = mapOf("t5EncoderModel" to t5, "clipEmbedModel" to clip), settings = settings,
             controlRecords = mapOf("cn-1" to cn, "cl-1" to cl)))
         assertEquals("flux_controlnet", nodesByType(g, "flux_controlnet").single().optString("type"))
         assertEquals("flux_control_lora_loader", nodesByType(g, "flux_control_lora_loader").single().optString("type"))
@@ -680,15 +682,18 @@ class GenerationGraphTest {
 
     @Test
     fun `flux2 control is rejected on klein and flux native pid halves the noise size`() {
+        val enc = JSONObject().put("key", "enc-1").put("name", "Qwen3").put("base", "flux2").put("type", "qwen3_encoder")
         val f2 = GenSettings(width = 1024, height = 1024, steps = 28, cfgScale = 3.5,
             controlNets = mutableListOf(ControlPick(modelKey = "fc-1", imageName = "c.png", kind = "flux2_control")))
-        val err = runCatching { compileGenerateGraph(ctx(model("flux2", variant = "klein"), settings = f2)) }.exceptionOrNull()
+        val err = runCatching { compileGenerateGraph(ctx(model("flux2", variant = "klein"), vae = vae("flux2"), components = mapOf("flux2EncoderModel" to enc), settings = f2)) }.exceptionOrNull()
         assertNotNull(err); assertTrue(err!!.message!!.contains("dev"))
 
         val decoder = JSONObject().put("key", "pid-1").put("name", "PiD").put("base", "flux").put("type", "pid_decoder")
         val gemma = JSONObject().put("key", "g2-1").put("name", "Gemma2").put("base", "flux").put("type", "gemma2_encoder")
+        val t5 = JSONObject().put("key", "t5-1").put("name", "T5").put("base", "flux").put("type", "t5_encoder")
+        val clip = JSONObject().put("key", "clip-1").put("name", "CLIP").put("base", "flux").put("type", "clip_embed")
         val pid = GenSettings(width = 1024, height = 1024, steps = 28, cfgScale = 3.5, pidMode = "native", pidSteps = 4)
-        val g = compileGenerateGraph(ctx(model("flux"), settings = pid, pidDecoder = decoder, gemma2 = gemma))
+        val g = compileGenerateGraph(ctx(model("flux"), vae = vae("flux"), components = mapOf("t5EncoderModel" to t5, "clipEmbedModel" to clip), settings = pid, pidDecoder = decoder, gemma2 = gemma))
         assertEquals("flux_pid_decode", node(g, "canvas_output")!!.optString("type"))
         assertEquals(4, node(g, "canvas_output")!!.optInt("num_inference_steps"))
         val noise = node(g, "noise")!!
@@ -703,8 +708,10 @@ class GenerationGraphTest {
     fun `flux fit pid resizes back to the requested dimensions`() {
         val decoder = JSONObject().put("key", "pid-1").put("name", "PiD").put("base", "flux").put("type", "pid_decoder")
         val gemma = JSONObject().put("key", "g2-1").put("name", "Gemma2").put("base", "flux").put("type", "gemma2_encoder")
+        val t5 = JSONObject().put("key", "t5-1").put("name", "T5").put("base", "flux").put("type", "t5_encoder")
+        val clip = JSONObject().put("key", "clip-1").put("name", "CLIP").put("base", "flux").put("type", "clip_embed")
         val pid = GenSettings(width = 1024, height = 1024, steps = 28, cfgScale = 3.5, pidMode = "fit", pidSteps = 6)
-        val g = compileGenerateGraph(ctx(model("flux"), settings = pid, pidDecoder = decoder, gemma2 = gemma))
+        val g = compileGenerateGraph(ctx(model("flux"), vae = vae("flux"), components = mapOf("t5EncoderModel" to t5, "clipEmbedModel" to clip), settings = pid, pidDecoder = decoder, gemma2 = gemma))
         assertEquals("img_resize", node(g, "canvas_output")!!.optString("type"))
         assertEquals(1024, node(g, "canvas_output")!!.optInt("width"))
         assertEquals(1024, node(g, "canvas_output")!!.optInt("height"))
