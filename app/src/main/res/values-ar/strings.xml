@@ -25,11 +25,13 @@
     <string name="setup_hint_subpath">يُدعم المسار الفرعي، مثل https://example.com/invoke/</string>
     <string name="setup_ca_hint">تستخدم شهادة Caddy الجذرية؟ ثبّتها في مخزن شهادات أندرويد؛ تُوثق شهادات النظام والمستخدم.</string>
 
-    <!-- Demo mode -->
-    <string name="demo_try">تجربة التطبيق التجريبي</string>
-    <string name="demo_hint">لا حاجة إلى خادم — نسخة تجريبية مدمجة من واجهة Invoke لتجربة كل الاختصارات أولاً.</string>
-    <string name="demo_title">تجريبي (بلا خادم)</string>
-    <string name="demo_exit">الخروج من الوضع التجريبي</string>
+    <!-- Certificate failures -->
+    <string name="cert_title">الشهادة غير موثوقة</string>
+    <string name="cert_body">تعذر على التطبيق التحقق من %1$s. شهادة TLS غير صادرة من جهة يوثق بها هاتفك — وهو أمر معتاد لشهادة Caddy الجذرية أو شهادة موقعة ذاتياً غير مثبتة على الجهاز. لا يتجاوز التطبيق أخطاء الشهادات أبداً.</string>
+    <string name="cert_details">التفاصيل: %1$s</string>
+    <string name="cert_hint">للوثوق بخادمك: ثبّت شهادته الجذرية على الهاتف (الإعدادات ← الأمان ← تثبيت شهادة ← شهادة CA)، ثم أعد المحاولة.</string>
+    <string name="cert_retry">إعادة المحاولة</string>
+    <string name="cert_change_server">تغيير الخادم</string>
 
     <!-- Certificate failures -->
     <string name="cert_title">الشهادة غير موثوقة</string>

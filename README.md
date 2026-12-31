@@ -1,15 +1,5 @@
 # Invoke Mobile — your self-hosted InvokeAI 7, in your pocket
 
-<p align="center">
-  <img src="docs/screenshot-launchpad.png" alt="Invoke Mobile demo Launchpad" width="300">
-  &nbsp;&nbsp;
-  <img src="docs/screenshot-generate.png" alt="Invoke Mobile demo Generate screen" width="300">
-</p>
-
-> Both screenshots come **from the app itself**: it ships with a built-in **demo mode** — a bundled
-> mock of the Invoke 7 interface — so you can explore every screen and shortcut before connecting
-> your server. No AI mockups; this is the real UI that ships in the APK.
-
 A focused Android app (Kotlin · Jetpack Compose · Material 3) that opens your own
 **InvokeAI 7.0.2** web interface in a hardened, full-screen WebView — plus the phone conveniences
 the desktop UI can't give you:
@@ -25,7 +15,6 @@ the desktop UI can't give you:
 | 🖐 **Canvas-friendly** | App controls never cover Invoke's UI; drawer never steals edge swipes; pinch-zoom stays off so Canvas keeps its own gestures |
 | 🌍 **English + العربية** | The app's own screens translate and switch to RTL automatically |
 | 🔐 **Optional fingerprint lock** | Real BiometricPrompt (screen-lock fallback on Android 11+), re-locks whenever you leave the app |
-| 🧪 **Built-in demo mode** | Explore the full app without a server first |
 
 ---
 
@@ -36,13 +25,11 @@ the desktop UI can't give you:
    installs once). The APK on the release is refreshed automatically on every push to `main`.
    Prefer a freshly-built one? **Actions** → latest **Build** run → **Artifacts** →
    `invoke-mobile-debug-apk` (or `invoke-mobile-release-apk` if a signed release is configured).
-2. **Try it** — on first launch, tap **“Explore the demo app”**. Swipe through the mock UI to see
-   what Generate, Canvas, Upscale, Video, Workflows, Models and Queue look like. Exit from the drawer.
-3. **Connect** — back on the setup screen, enter your server address (**https only**), e.g.
+2. **Connect** — the first screen asks for your server address (**https only**), e.g.
    `https://192.168.1.10:9090` or your Tailscale address `https://mybox:8443`
    (subpaths like `https://example.com/invoke` work too), tap **Test connection**, then add your
    second profile and leave **automatic switching** on.
-4. **Sign in inside the web UI** (multiuser mode). Tokens stay in Invoke's own storage; the app
+3. **Sign in inside the web UI** (multiuser mode). Tokens stay in Invoke's own storage; the app
    keeps refreshed tokens in Android *encrypted* storage for its native calls — never exposed to
    web JavaScript.
 
@@ -145,8 +132,7 @@ app/src/main/java/com/invoke/mobile/
   data/                      — profiles, encrypted store, OkHttp, probes, Socket.IO monitor, media repo
   service/                   — GenerationMonitorService (foreground dataSync)
   bridge/                    — JS bridge (blob: → native) + page scripts
-  ui/components/             — InvokeWebView (real server) and DemoWebView (bundled mock)
-  assets/demo/               — the demo UI shipped inside the APK
+  ui/components/             — the hardened full-screen WebView hosting the Invoke UI
 .github/workflows/build.yml  — CI (tests, lint, APK artifacts, optional signed release)
 ```
 

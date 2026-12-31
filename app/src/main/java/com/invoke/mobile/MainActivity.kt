@@ -117,7 +117,6 @@ class MainActivity : FragmentActivity() {
         val profiles by viewModel.profiles.collectAsStateWithLifecycle()
         val activeProfile by viewModel.activeProfile.collectAsStateWithLifecycle()
         val connection by viewModel.connection.collectAsStateWithLifecycle()
-        val demoMode by viewModel.demoMode.collectAsStateWithLifecycle()
         val certIssue by viewModel.certificateIssue.collectAsStateWithLifecycle()
 
         // Language switching + RTL for the app's own screens.
@@ -136,13 +135,12 @@ class MainActivity : FragmentActivity() {
                 LaunchedEffect(uiSettings.landscape) { applyOrientation(uiSettings.landscape) }
 
                 Box(modifier = Modifier.fillMaxSize()) {
-                    if (activeProfile != null || demoMode) {
+                    if (activeProfile != null) {
                         HomeScreen(
                             activity = this@MainActivity,
                             viewModel = viewModel,
                             windowSizeClass = windowSizeClass,
                             fullscreen = fullscreen,
-                            demoMode = demoMode,
                             onFullScreenChanged = { fullscreen = it },
                             onOpenSettings = { settingsOpen = true },
                             onOpenServers = { serversOpen = true },
@@ -193,10 +191,6 @@ class MainActivity : FragmentActivity() {
                                     onDelete = viewModel::deleteProfile,
                                     onTestAll = viewModel::testAllProfiles,
                                     onSetAutoSwitch = viewModel::setAutoSwitch,
-                                    onTryDemo = {
-                                        serversOpen = false
-                                        viewModel.enterDemo()
-                                    },
                                     onContinue = { serversOpen = false },
                                 )
                             }
@@ -215,7 +209,6 @@ class MainActivity : FragmentActivity() {
                             onDelete = viewModel::deleteProfile,
                             onTestAll = viewModel::testAllProfiles,
                             onSetAutoSwitch = viewModel::setAutoSwitch,
-                            onTryDemo = viewModel::enterDemo,
                             onContinue = { },
                         )
                     }
