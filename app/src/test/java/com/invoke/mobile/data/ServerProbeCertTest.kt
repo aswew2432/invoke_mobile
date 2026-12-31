@@ -74,10 +74,10 @@ class ServerProbeCertTest {
         server.start()
         try {
             val clientCerts = HandshakeCertificates.Builder()
-                .addTrustedCertificate(held.certificate())
+                .addTrustedCertificate(held.certificate)
                 .build()
             val client = OkHttpClient.Builder()
-                .sslSocketFactory(clientCerts.sslContext().socketFactory, clientCerts.trustManager())
+                .sslSocketFactory(clientCerts.sslContext.socketFactory, clientCerts.trustManager)
                 .connectTimeout(5, TimeUnit.SECONDS)
                 .readTimeout(5, TimeUnit.SECONDS)
                 .build()
