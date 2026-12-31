@@ -43,11 +43,11 @@ jobs:
       - name: Diagnostics on failure
         if: failure()
         run: |
-          'tail' -n 120 /tmp/gradle_tests.log 2>/dev/null | sed 's/%/%%/g' | while IFS= read -r line; do
-            echo "::error title=tests-log::$line"
+          'awk' '/FAILURE: Build failed|Invalid catalog definition|What went wrong/{found=1} found' /tmp/gradle_tests.log 2>/dev/null | 'head' -n 22 | sed 's/%/%%/g' | while IFS= read -r line; do
+            echo "::error title=fail-block::$line"
           done
-          'grep' -E '^e: |error: |Caused by: |FAILURE: |What went wrong' /tmp/gradle_tests.log /tmp/gradle_lint.log /tmp/gradle_assemble.log 2>/dev/null | head -40 | sed 's/%/%%/g' | while IFS= read -r line; do
-            echo "::error title=gradle-err::$line"
+          'grep' -E '^e: |^error: |Caused by: |Problem:|alias ' /tmp/gradle_tests.log 2>/dev/null | 'head' -n 18 | sed 's/%/%%/g' | while IFS= read -r line; do
+            echo "::error title=err-line::$line"
           done
 
       - name: Upload debug APK artifact
