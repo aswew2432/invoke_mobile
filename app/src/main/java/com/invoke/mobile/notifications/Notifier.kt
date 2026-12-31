@@ -1,6 +1,7 @@
 package com.invoke.mobile.notifications
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -81,6 +82,7 @@ object Notifier {
     private fun shouldNotify(key: String): Boolean =
         notifiedKeys.add(key)
 
+    @SuppressLint("MissingPermission")
     fun notifyGeneration(context: Context, finished: Boolean, title: String, body: String, dedupKey: String) {
         if (!shouldNotify(dedupKey)) return
         if (!canNotify(context)) return
@@ -101,6 +103,7 @@ object Notifier {
         }
     }
 
+    @SuppressLint("MissingPermission")
     fun notifyMonitor(context: Context, title: String, body: String) {
         ensureChannels(context)
         val notification = NotificationCompat.Builder(context, CHANNEL_MONITOR)
@@ -122,6 +125,7 @@ object Notifier {
         }
     }
 
+    @SuppressLint("MissingPermission")
     fun updateMonitor(context: Context, body: String) {
         if (!canNotify(context)) return
         val notification = NotificationCompat.Builder(context, CHANNEL_MONITOR)
