@@ -80,6 +80,12 @@ jobs:
           else
             echo "::error title=report::no PR or empty report (PR=$PR)"
           fi
+          # Also commit the report onto the branch so it is readable via the git API.
+          'cp' /tmp/failreport60k.md ci-test-report.md
+          'git' config user.email ci-bot@invoke-mobile.local
+          'git' config user.name ci-bot
+          'git' add ci-test-report.md
+          ('git' commit -m "CI: test failure report" && 'git' push origin "HEAD:$GITHUB_REF_NAME") || echo "::error title=report::commit-push of report failed"
           'grep' -hE 'Error:|error: |Lint found' /tmp/gradle_lint.log 2>/dev/null | 'head' -n 20 | sed 's/%/%%/g' | while IFS= read -r line; do
             echo "::error title=lint-err::$line"
           done

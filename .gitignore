@@ -13,3 +13,4 @@ captures/
 *.keystore
 *.jks
 keystore.properties
+ci-test-report.md
