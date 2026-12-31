@@ -77,7 +77,7 @@ class ServerProbeCertTest {
                 .addTrustedCertificate(held.certificate)
                 .build()
             val client = OkHttpClient.Builder()
-                .sslSocketFactory(clientCerts.sslContext.socketFactory, clientCerts.trustManager)
+                .sslSocketFactory(clientCerts.sslContext().socketFactory, clientCerts.trustManager)
                 .connectTimeout(5, TimeUnit.SECONDS)
                 .readTimeout(5, TimeUnit.SECONDS)
                 .build()
