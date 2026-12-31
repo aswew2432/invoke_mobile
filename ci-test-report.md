@@ -1,50 +1,83 @@
-xml files: 0
+xml files: 6
+
+### TEST-com.invoke.mobile.data.ServerProbeCertTest.xml
+- (no failure elements)
+
+### TEST-com.invoke.mobile.data.ServerProfileTest.xml
+- (no failure elements)
+
+### TEST-com.invoke.mobile.data.api.InvokeApiParsingTest.xml
+- (no failure elements)
+
+### TEST-com.invoke.mobile.data.generation.GenerationGraphTest.xml
+- MSG: com.invoke.mobile.data.generation.GenBuildException: T5 Encoder is required for this model family.
+- MSG: com.invoke.mobile.data.generation.GenBuildException: T5 Encoder is required for this model family.
+- MSG: java.lang.AssertionError
+  AT: at com.invoke.mobile.data.generation.GenerationGraphTest.flux2 control is rejected on klein and flux native pid halves the noise size(GenerationGraphTest.kt:686)
+
+### TEST-com.invoke.mobile.util.CertIssuesTest.xml
+- (no failure elements)
+
+### TEST-com.invoke.mobile.util.UrlUtilsTest.xml
+- (no failure elements)
 
 ### gradle_tests.log tail
 ```
-To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/8.13/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
-Daemon will be stopped at the end of the build 
-> Task :app:checkKotlinGradlePluginConfigurationErrors SKIPPED
-> Task :app:preBuild UP-TO-DATE
-> Task :app:preDebugBuild UP-TO-DATE
-> Task :app:generateDebugBuildConfig
-> Task :app:checkDebugAarMetadata
-> Task :app:processDebugNavigationResources
-> Task :app:generateDebugResValues
-> Task :app:compileDebugNavigationResources
-> Task :app:mapDebugSourceSetPaths
-> Task :app:generateDebugResources
-> Task :app:packageDebugResources
-> Task :app:createDebugCompatibleScreenManifests
-> Task :app:extractDeepLinksDebug
-> Task :app:mergeDebugResources
-> Task :app:parseDebugLocalResources
-> Task :app:processDebugMainManifest
-> Task :app:processDebugManifest
-> Task :app:preDebugUnitTestBuild UP-TO-DATE
-> Task :app:javaPreCompileDebug
-> Task :app:javaPreCompileDebugUnitTest
-> Task :app:processDebugManifestForPackage
-> Task :app:processDebugResources
+/src/main/java/com/invoke/mobile/ui/screens/GalleryScreen.kt:224:51 'val Icons.Filled.Sort: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.Sort.
+w: file:///home/runner/work/invoke_mobile/invoke_mobile/app/src/main/java/com/invoke/mobile/ui/screens/HomeScreen.kt:90:56 'val Icons.Filled.ReceiptLong: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ReceiptLong.
+w: file:///home/runner/work/invoke_mobile/invoke_mobile/app/src/main/java/com/invoke/mobile/ui/screens/HomeScreen.kt:290:21 Condition is always 'false'.
+w: file:///home/runner/work/invoke_mobile/invoke_mobile/app/src/main/java/com/invoke/mobile/ui/screens/NativeDashboardScreen.kt:168:43 'val Icons.Filled.ReceiptLong: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ReceiptLong.
 
-> Task :app:compileDebugKotlin FAILED
-e: file:///home/runner/work/invoke_mobile/invoke_mobile/app/src/main/java/com/invoke/mobile/ui/screens/GenerationScreen.kt:158:69 Argument type mismatch: actual type is 'String?', but 'String' was expected.
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798749377050.json
+> Task :app:compileDebugJavaWithJavac
+> Task :app:bundleDebugClassesToRuntimeJar
+> Task :app:processDebugJavaRes
+> Task :app:bundleDebugClassesToCompileJar
+> Task :app:compileDebugUnitTestKotlin
+> Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
+> Task :app:processDebugUnitTestJavaRes
+
+> Task :app:testDebugUnitTest
+
+GenerationGraphTest > flux fit pid resizes back to the requested dimensions FAILED
+    com.invoke.mobile.data.generation.GenBuildException: T5 Encoder is required for this model family.
+        at app//com.invoke.mobile.data.generation.GraphContext.require(GraphBuilders.kt:40)
+        at app//com.invoke.mobile.data.generation.GraphFamiliesKt.buildFluxGraph(GraphFamilies.kt:302)
+        at app//com.invoke.mobile.data.generation.GraphFamiliesKt$familyGraphBuilder$3.invoke(GraphFamilies.kt:1353)
+        at app//com.invoke.mobile.data.generation.GraphFamiliesKt$familyGraphBuilder$3.invoke(GraphFamilies.kt:1353)
+        at app//com.invoke.mobile.data.generation.GraphFamiliesKt.compileGenerateGraph(GraphFamilies.kt:1375)
+        at app//com.invoke.mobile.data.generation.GenerationGraphTest.flux fit pid resizes back to the requested dimensions(GenerationGraphTest.kt:707)
+
+GenerationGraphTest > flux controlnet uses flux_controlnet and flux control lora uses the loader FAILED
+    com.invoke.mobile.data.generation.GenBuildException: T5 Encoder is required for this model family.
+        at app//com.invoke.mobile.data.generation.GraphContext.require(GraphBuilders.kt:40)
+        at app//com.invoke.mobile.data.generation.GraphFamiliesKt.buildFluxGraph(GraphFamilies.kt:302)
+        at app//com.invoke.mobile.data.generation.GraphFamiliesKt$familyGraphBuilder$3.invoke(GraphFamilies.kt:1353)
+        at app//com.invoke.mobile.data.generation.GraphFamiliesKt$familyGraphBuilder$3.invoke(GraphFamilies.kt:1353)
+        at app//com.invoke.mobile.data.generation.GraphFamiliesKt.compileGenerateGraph(GraphFamilies.kt:1375)
+        at app//com.invoke.mobile.data.generation.GenerationGraphTest.flux controlnet uses flux_controlnet and flux control lora uses the loader(GenerationGraphTest.kt:618)
+
+GenerationGraphTest > flux2 control is rejected on klein and flux native pid halves the noise size FAILED
+    java.lang.AssertionError
+        at org.junit.Assert.fail(Assert.java:87)
+        at org.junit.Assert.assertTrue(Assert.java:42)
+        at org.junit.Assert.assertTrue(Assert.java:53)
+        at com.invoke.mobile.data.generation.GenerationGraphTest.flux2 control is rejected on klein and flux native pid halves the noise size(GenerationGraphTest.kt:686)
+
+89 tests completed, 3 failed
+
+> Task :app:testDebugUnitTest FAILED
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798749475806.json
 
 FAILURE: Build failed with an exception.
 
 * What went wrong:
-Execution failed for task ':app:compileDebugKotlin'.
-> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
-   > Compilation error. See log for more details
+Execution failed for task ':app:testDebugUnitTest'.
+> There were failing tests. See the report at: file:///home/runner/work/invoke_mobile/invoke_mobile/app/build/reports/tests/testDebugUnitTest/index.html
 
 * Try:
-> Run with --stacktrace option to get the stack trace.
-> Run with --info or --debug option to get more log output.
 > Run with --scan to get full insights.
-> Get more help at https://help.gradle.org.
 
-BUILD FAILED in 26s
-19 actionable tasks: 19 executed
+BUILD FAILED in 34s
+26 actionable tasks: 26 executed
 
 ```
