@@ -162,7 +162,6 @@
     <string name="common_test_result_fail">Not reachable</string>
 
     <!-- App shell tabs -->
-    <string name="nav_home">Home</string>
     <string name="nav_webui">Invoke UI</string>
 
     <!-- Dashboard -->

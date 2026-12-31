@@ -163,7 +163,6 @@
     <string name="common_test_result_fail">غير متاح</string>
 
     <!-- App shell tabs -->
-    <string name="nav_home">الرئيسية</string>
     <string name="nav_webui">واجهة Invoke</string>
 
     <!-- Dashboard -->
