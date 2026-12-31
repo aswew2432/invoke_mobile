@@ -10,8 +10,8 @@ xml files: 6
 - (no failure elements)
 
 ### TEST-com.invoke.mobile.data.generation.GenerationGraphTest.xml
-- MSG: java.lang.NullPointerException
-  AT: at com.invoke.mobile.data.generation.GenerationGraphTest.flux2 control is rejected on klein and flux native pid halves the noise size(GenerationGraphTest.kt:699)
+- MSG: java.lang.AssertionError: expected:<256> but was:<1024>
+  AT: at com.invoke.mobile.data.generation.GenerationGraphTest.flux2 control is rejected on klein and flux native pid halves the noise size(GenerationGraphTest.kt:700)
 
 ### TEST-com.invoke.mobile.util.CertIssuesTest.xml
 - (no failure elements)
@@ -21,8 +21,7 @@ xml files: 6
 
 ### gradle_tests.log tail
 ```
-ecated. Deprecated in Java.
-w: file:///home/runner/work/invoke_mobile/invoke_mobile/app/src/main/java/com/invoke/mobile/data/SecureStore.kt:41:13 'class EncryptedSharedPreferences : Any, SharedPreferences' is deprecated. Deprecated in Java.
+d. Deprecated in Java.
 w: file:///home/runner/work/invoke_mobile/invoke_mobile/app/src/main/java/com/invoke/mobile/data/SecureStore.kt:41:40 'enum class PrefKeyEncryptionScheme : Enum<EncryptedSharedPreferences.PrefKeyEncryptionScheme!>' is deprecated. Deprecated in Java.
 w: file:///home/runner/work/invoke_mobile/invoke_mobile/app/src/main/java/com/invoke/mobile/data/SecureStore.kt:42:13 'class EncryptedSharedPreferences : Any, SharedPreferences' is deprecated. Deprecated in Java.
 w: file:///home/runner/work/invoke_mobile/invoke_mobile/app/src/main/java/com/invoke/mobile/data/SecureStore.kt:42:40 'enum class PrefValueEncryptionScheme : Enum<EncryptedSharedPreferences.PrefValueEncryptionScheme!>' is deprecated. Deprecated in Java.
@@ -37,23 +36,25 @@ w: file:///home/runner/work/invoke_mobile/invoke_mobile/app/src/main/java/com/in
 w: file:///home/runner/work/invoke_mobile/invoke_mobile/app/src/main/java/com/invoke/mobile/ui/screens/NativeDashboardScreen.kt:168:43 'val Icons.Filled.ReceiptLong: ImageVector' is deprecated. Use the AutoMirrored version at Icons.AutoMirrored.Filled.ReceiptLong.
 
 > Task :app:compileDebugJavaWithJavac
-> Task :app:bundleDebugClassesToCompileJar
 > Task :app:bundleDebugClassesToRuntimeJar
 > Task :app:processDebugJavaRes
+> Task :app:bundleDebugClassesToCompileJar
 > Task :app:compileDebugUnitTestKotlin
 > Task :app:compileDebugUnitTestJavaWithJavac NO-SOURCE
 > Task :app:processDebugUnitTestJavaRes
 
-> Task :app:testDebugUnitTest
+> Task :app:testDebugUnitTest FAILED
 
 GenerationGraphTest > flux2 control is rejected on klein and flux native pid halves the noise size FAILED
-    java.lang.NullPointerException
-        at com.invoke.mobile.data.generation.GenerationGraphTest.flux2 control is rejected on klein and flux native pid halves the noise size(GenerationGraphTest.kt:699)
+    java.lang.AssertionError: expected:<256> but was:<1024>
+        at org.junit.Assert.fail(Assert.java:89)
+        at org.junit.Assert.failNotEquals(Assert.java:835)
+        at org.junit.Assert.assertEquals(Assert.java:120)
+        at org.junit.Assert.assertEquals(Assert.java:146)
+        at com.invoke.mobile.data.generation.GenerationGraphTest.flux2 control is rejected on klein and flux native pid halves the noise size(GenerationGraphTest.kt:700)
 
 89 tests completed, 1 failed
-
-> Task :app:testDebugUnitTest FAILED
-gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798749610147.json
+gradle/actions: Writing build results to /home/runner/work/_temp/.gradle-actions/build-results/__run_2-1798749723320.json
 
 FAILURE: Build failed with an exception.
 
@@ -64,7 +65,7 @@ Execution failed for task ':app:testDebugUnitTest'.
 * Try:
 > Run with --scan to get full insights.
 
-BUILD FAILED in 43s
+BUILD FAILED in 40s
 26 actionable tasks: 26 executed
 
 ```
