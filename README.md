@@ -1,1 +1,164 @@
-# invoke_mobile
+# Invoke Mobile — your self-hosted InvokeAI 7, in your pocket
+
+<p align="center">
+  <img src="docs/screenshot-launchpad.png" alt="Invoke Mobile demo Launchpad" width="300">
+  &nbsp;&nbsp;
+  <img src="docs/screenshot-generate.png" alt="Invoke Mobile demo Generate screen" width="300">
+</p>
+
+> Both screenshots come **from the app itself**: it ships with a built-in **demo mode** — a bundled
+> mock of the Invoke 7 interface — so you can explore every screen and shortcut before connecting
+> your server. No AI mockups; this is the real UI that ships in the APK.
+
+A focused Android app (Kotlin · Jetpack Compose · Material 3) that opens your own
+**InvokeAI 7.0.2** web interface in a hardened, full-screen WebView — plus the phone conveniences
+the desktop UI can't give you:
+
+| | |
+| --- | --- |
+| 🖥 **Complete Invoke web UI** | Workbench, Canvas, Workflows, Gallery, video — JavaScript, DOM storage, cookies and WebSockets all on, so you stay signed in |
+| 🏠 **Server profiles + auto-switch** | Home IP and Tailscale side by side; the app probes reachability and fails over automatically |
+| 🔒 **HTTPS only** | Plain HTTP is refused everywhere; SSL errors are never ignored; your Caddy root CA is trusted via system + user CAs |
+| 📤 **Share into Invoke** | Share any image/video from any app — it uploads through Invoke's real API into your gallery |
+| 🖼 **Save & share media** | Authenticated + `blob:` downloads to `Pictures/Invoke` and `Movies/Invoke`, batch-save a whole page, share with one tap |
+| 🔔 **Real generation notifications** | Native Socket.IO connection to Invoke's event stream — notified when a batch completes or fails (foreground monitor for background delivery) |
+| 🖐 **Canvas-friendly** | App controls never cover Invoke's UI; drawer never steals edge swipes; pinch-zoom stays off so Canvas keeps its own gestures |
+| 🌍 **English + العربية** | The app's own screens translate and switch to RTL automatically |
+| 🔐 **Optional fingerprint lock** | Real BiometricPrompt (screen-lock fallback on Android 11+), re-locks whenever you leave the app |
+| 🧪 **Built-in demo mode** | Explore the full app without a server first |
+
+---
+
+## Quick start (no Android knowledge needed)
+
+1. **Get the APK** — open this repo's **Actions** tab → latest **Build** run →
+   **Artifacts** → `invoke-mobile-debug-apk` (or a `invoke-mobile-release-apk` if a signed release
+   was configured). Unzip on your phone and install the `.apk` inside
+   (Android asks to allow installs once).
+2. **Try it** — on first launch, tap **“Explore the demo app”**. Swipe through the mock UI to see
+   what Generate, Canvas, Upscale, Video, Workflows, Models and Queue look like. Exit from the drawer.
+3. **Connect** — back on the setup screen, enter your server address (**https only**), e.g.
+   `https://192.168.1.10:9090` or your Tailscale address `https://mybox:8443`
+   (subpaths like `https://example.com/invoke` work too), tap **Test connection**, then add your
+   second profile and leave **automatic switching** on.
+4. **Sign in inside the web UI** (multiuser mode). Tokens stay in Invoke's own storage; the app
+   keeps refreshed tokens in Android *encrypted* storage for its native calls — never exposed to
+   web JavaScript.
+
+### Using a Caddy / private CA?
+
+Install the CA on the phone (Settings → Security → **Install a certificate** → CA certificate).
+The app's network security config trusts **system + user CAs**, so WebView, uploads and downloads
+all validate. Certificate errors are shown, never bypassed.
+
+---
+
+## What the shortcuts do (mapped to Invoke 7.0.2's real routes)
+
+| Shortcut | Opens |
+| --- | --- |
+| Generate | `#/app?intent=generate` — Workbench in Compose layout |
+| Canvas | `#/app?intent=canvas` — Workbench in Edit layout |
+| Gallery | `#/` — the Launchpad, which shows your recent outputs |
+| Workflows | `#/app?intent=workflow` — Workbench in Automate layout |
+| Upscale | `#/app?intent=upscale` |
+| Video | `#/app?intent=video` |
+| Models | `#/models` — model manager |
+| Queue | `#/app` — the Workbench, where the queue panel lives |
+
+Shortcuts navigate **in-page** (hash routes, no reload), so your socket connection and open work
+survive every tap. Invoke has no standalone routes for Gallery or Queue — the table above reflects
+that honestly rather than faking it.
+
+## Phone features
+
+- **Upload** — tap any file input in Invoke; the native chooser offers gallery/files **and camera
+  capture**, with multi-select. Uploads go to `POST /api/v1/images/upload` / `videos/upload`.
+- **Share target** — share from any app → *Invoke Mobile* → uploaded. Sharing an https *link* to
+  your own server opens it in the app instead of the browser.
+- **Save media** — Invoke's download buttons work; `blob:` URLs are fetched by the page itself and
+  passed to the native bridge; the ⋮ menu's **Save media on page** batch-saves every image/video
+  currently rendered. Images → `Pictures/Invoke`, videos → `Movies/Invoke` (Android 10+; on 8/9
+  the app saves privately and offers Share — no storage permission requested).
+- **Notifications** — the app listens to Invoke's real Socket.IO stream (`ws/socket.io`, token
+  handshake, `subscribe_queue`) and notifies on completion/failure. The optional **background
+  monitor** (Settings) keeps that connection alive as a foreground service while the app is closed.
+
+### Android background limits — the honest version
+
+Invoke has no push server, so nothing can *push* to your phone. Android also restricts background
+work (Doze, App Standby, battery saver). This app therefore: (1) listens while the app is open,
+(2) optionally runs a foreground service (visible notification, `dataSync` type) that Android
+permits, and (3) holds a partial wake lock. For the most reliable notifications, exempt the app
+from battery optimization (App info → Battery → **Unrestricted**). If the server is unreachable,
+no notification can arrive — that's physics, not a bug.
+
+## Display modes
+
+⚙️ **Reload · Full screen · Pinch zoom (off by default — Canvas keeps its gestures) · Desktop
+width · Landscape · RTL** — all in the top bar menu / settings. Back button walks web history
+first. External links open your normal browser. Offline → clear screen with Retry. Tablets get
+the full-width layout; the drawer carries every shortcut.
+
+## Build it yourself
+
+```bash
+git clone https://github.com/aswew2432/invoke_mobile && cd invoke_mobile
+./gradlew assembleDebug        # APK at app/build/outputs/apk/debug/
+./gradlew testDebugUnitTest lintDebug   # tests + lint (what CI runs)
+```
+
+Pinned toolchain: Gradle 8.13 · AGP 8.13.0 · Kotlin 2.2.10 · Compose BOM 2025.09.00 · JDK 17 ·
+compileSdk/targetSdk 36 · minSdk 26.
+
+**Signed releases (optional)** — set the GitHub Secrets `KEYSTORE_BASE64` (base64 of your
+keystore), `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`; the `release` job then produces a
+signed APK artifact. The keystore file is never committed (`*.keystore` is git-ignored).
+
+```bash
+keytool -genkeypair -v -keystore invoke-release.keystore -alias invoke -keyalg RSA -keysize 2048 -validity 10000
+base64 -w 0 invoke-release.keystore   # → KEYSTORE_BASE64 secret
+```
+
+## CI
+
+`.github/workflows/build.yml` runs on every push and manual dispatch: JDK 17 → Gradle wrapper
+check → **unit tests** → **lint** → **debug APK artifact** (+ optional signed release). Both jobs
+are green on the latest commit.
+
+## Security summary
+
+- `network_security_config.xml`: cleartext forbidden; system **and** user trust anchors.
+- WebView: JS/DOM/cookies on, file access off, third-party cookies off, safe browsing on;
+  `onReceivedSslError` always cancels; camera/mic/geolocation permission requests denied.
+- Tokens: encrypted preferences only; never passed to JavaScript; `Authorization: Bearer` only on
+  same-origin requests; Invoke's sliding renewal (`X-Refreshed-Token`) captured transparently.
+- Permissions: `INTERNET`, `ACCESS_NETWORK_STATE`, `POST_NOTIFICATIONS`, foreground service
+  (`dataSync`), `WAKE_LOCK` — nothing else. Camera capture goes through the OS camera app.
+
+## Project layout
+
+```
+app/src/main/java/com/invoke/mobile/
+  MainActivity.kt            — single activity, locale/RTL wrapping, overlays
+  data/                      — profiles, encrypted store, OkHttp, probes, Socket.IO monitor, media repo
+  service/                   — GenerationMonitorService (foreground dataSync)
+  bridge/                    — JS bridge (blob: → native) + page scripts
+  ui/components/             — InvokeWebView (real server) and DemoWebView (bundled mock)
+  assets/demo/               — the demo UI shipped inside the APK
+.github/workflows/build.yml  — CI (tests, lint, APK artifacts, optional signed release)
+```
+
+## Honestly untested / limited
+
+Verified by CI builds and by matching the Invoke 7.0.2 source (routes, payloads, events), but not
+on physical hardware in this environment:
+
+- Untested on real devices: install flow, Canvas gesture feel, camera capture from the chooser,
+  biometric prompt flow, notification timing under Doze, MediaStore behavior on vendor skins.
+- Untested against a live server: multiuser login + `X-Refreshed-Token` renewal, `media-cookie`
+  thumbnail flow, video upload acceptance (server-side ffmpeg probe).
+- Invoke-side limits, reported not faked: no standalone Gallery/Queue routes (see table); Arabic
+  covers the app's screens only (the Invoke web UI is English-only); no push notifications without
+  a server component; Android 8/9 saves via app storage + Share.
+- The debug build has the `.debug` applicationId suffix and installs alongside a release build.

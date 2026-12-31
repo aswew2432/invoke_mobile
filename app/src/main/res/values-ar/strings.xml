@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">إنفوك للجوال</string>
+
+    <!-- Setup -->
+    <string name="setup_title">الاتصال بـ InvokeAI</string>
+    <string name="setup_subtitle">أدخل عنوان خادم InvokeAI 7 المستضاف ذاتياً. يُسمح بـ HTTPS فقط لحماية تسجيل الدخول.</string>
+    <string name="setup_label">عنوان الخادم</string>
+    <string name="setup_placeholder">https://192.168.1.10:9090</string>
+    <string name="setup_test">اختبار الاتصال</string>
+    <string name="setup_save">حفظ ومتابعة</string>
+    <string name="setup_https_only">HTTPS فقط — يُحظر HTTP غير المشفّر</string>
+    <string name="setup_profiles_title">ملفات الخوادم</string>
+    <string name="setup_add_profile">إضافة خادم</string>
+    <string name="setup_profile_name">اسم الملف الشخصي</string>
+    <string name="setup_profile_name_hint">المنزل / Tailscale</string>
+    <string name="setup_tailscale">عنوان Tailscale / بعيد</string>
+    <string name="setup_auto_switch">التبديل تلقائياً إلى خادم متاح</string>
+    <string name="setup_delete">حذف</string>
+    <string name="setup_active">نشط</string>
+    <string name="setup_reachable">متاح</string>
+    <string name="setup_unreachable">غير متاح</string>
+    <string name="setup_testing">جارٍ الاختبار…</string>
+    <string name="setup_no_profiles">لا يوجد خادم محفوظ بعد</string>
+    <string name="setup_hint_subpath">يُدعم المسار الفرعي، مثل https://example.com/invoke/</string>
+    <string name="setup_ca_hint">تستخدم شهادة Caddy الجذرية؟ ثبّتها في مخزن شهادات أندرويد؛ تُوثق شهادات النظام والمستخدم.</string>
+
+    <!-- Demo mode -->
+    <string name="demo_try">تجربة التطبيق التجريبي</string>
+    <string name="demo_hint">لا حاجة إلى خادم — نسخة تجريبية مدمجة من واجهة Invoke لتجربة كل الاختصارات أولاً.</string>
+    <string name="demo_title">تجريبي (بلا خادم)</string>
+    <string name="demo_exit">الخروج من الوضع التجريبي</string>
+
+    <!-- Errors -->
+    <string name="error_empty_url">أدخل عنوان الخادم أولاً.</string>
+    <string name="error_invalid_url">لا يبدو أن هذا عنوان صالح.</string>
+    <string name="error_http_not_allowed">لا يُسمح بـ HTTP غير المشفّر. استخدم https:// أو عنوان Tailscale الآمن.</string>
+    <string name="error_credentials_in_url">أزل اسم المستخدم وكلمة المرور من العنوان.</string>
+    <string name="error_connection_failed">تعذّر الوصول إلى الخادم. تحقق من العنوان والشبكة من تشغيل InvokeAI.</string>
+    <string name="error_certificate">رُفضت شهادة TLS. إذا كنت تستخدم شهادة Caddy الجذرية، ثبّتها من الإعدادات ← الأمان ← التثبيت من التخزين.</string>
+    <string name="error_timeout">استغرق الخادم وقتاً طويلاً للرد.</string>
+    <string name="error_unexpected">تعذّر التحقق من الخادم: %1$s</string>
+    <string name="error_not_invoke">استجاب العنوان، لكن واجهة InvokeAI لم تُعثر في %1$s/api/v1/auth/status.</string>
+
+    <!-- Web -->
+    <string name="home_offline_title">أنت غير متصل بالإنترنت</string>
+    <string name="home_offline_body">اتصل بشبكة Wi-Fi أو بيانات الجوال، ثم أعد المحاولة. إن كنت تستخدم Tailscale فتأكد من اتصاله.</string>
+    <string name="home_retry">إعادة المحاولة</string>
+    <string name="home_error_title">تعذّر تحميل الصفحة</string>
+    <string name="home_error_body">%1$s</string>
+    <string name="home_loading">جارٍ تحميل InvokeAI…</string>
+
+    <!-- Navigation -->
+    <string name="nav_open_drawer">فتح القائمة</string>
+    <string name="nav_close_drawer">إغلاق القائمة</string>
+    <string name="nav_generate">توليد</string>
+    <string name="nav_canvas">اللوحة</string>
+    <string name="nav_gallery">المعرض</string>
+    <string name="nav_workflows">سير العمل</string>
+    <string name="nav_upscale">تكبير الدقة</string>
+    <string name="nav_video">الفيديو</string>
+    <string name="nav_models">النماذج</string>
+    <string name="nav_queue">قائمة الانتظار</string>
+    <string name="nav_settings">الإعدادات</string>
+    <string name="nav_profiles">الخوادم</string>
+    <string name="nav_reload">إعادة تحميل</string>
+    <string name="nav_fullscreen">ملء الشاشة</string>
+    <string name="nav_exit_fullscreen">إنهاء ملء الشاشة</string>
+    <string name="nav_zoom">التكبير</string>
+    <string name="nav_landscape">أفقي</string>
+    <string name="nav_desktop_width">عرض سطح المكتب</string>
+    <string name="nav_download_media">حفظ وسائط الصفحة</string>
+    <string name="nav_share_page">مشاركة الرابط</string>
+    <string name="nav_back">رجوع</string>
+    <string name="nav_forward">تقدم</string>
+    <string name="nav_home">الرئيسية</string>
+
+    <!-- Settings -->
+    <string name="settings_title">الإعدادات</string>
+    <string name="settings_servers">الخوادم</string>
+    <string name="settings_appearance">المظهر</string>
+    <string name="settings_theme">المظهر</string>
+    <string name="settings_follow_system">حسب النظام</string>
+    <string name="settings_light">فاتح</string>
+    <string name="settings_dark">داكن</string>
+    <string name="settings_dynamic_color">ألوان Material You الديناميكية</string>
+    <string name="settings_dynamic_color_desc">استخدام ألوان خلفية أندرويد (أندرويد 12 فأحدث)</string>
+    <string name="settings_language">اللغة</string>
+    <string name="settings_system">لغة النظام</string>
+    <string name="settings_english">English</string>
+    <string name="settings_arabic">العربية</string>
+    <string name="settings_display">العرض</string>
+    <string name="settings_zoom_mode">تكبير WebView بالقرصة</string>
+    <string name="settings_zoom_mode_desc">متوقف افتراضياً كي تحتفظ لوحة Invoke بإيماءاتها الخاصة</string>
+    <string name="settings_desktop_width">تخطيط عرض سطح المكتب</string>
+    <string name="settings_desktop_width_desc">فرض التخطيط العريض بدلاً من تخطيط الجوال</string>
+    <string name="settings_landscape">الوضع الأفقي</string>
+    <string name="settings_keep_screen_on">إبقاء الشاشة مضاءة أثناء التوليد</string>
+    <string name="settings_keep_screen_on_desc">يُبقي الشاشة مضاءة أثناء عمليات التوليد النشطة</string>
+    <string name="settings_security">الخصوصية والأمان</string>
+    <string name="settings_biometric">قفل بصمة الإصبع / الحيوية</string>
+    <string name="settings_biometric_desc">طلب المصادقة عند العودة إلى التطبيق</string>
+    <string name="settings_notifications">إشعارات التوليد</string>
+    <string name="settings_notifications_desc">إشعار عند اكتمال التوليد أو فشله</string>
+    <string name="settings_background_monitor">المراقبة في الخلفية</string>
+    <string name="settings_background_monitor_desc">خدمة أمامية تُبقي اتصال أحداث Invoke حياً خارج التطبيق</string>
+    <string name="settings_battery_note">يُقيّد أندرويد العمل في الخلفية (Doze وApp Standby وتوفير البطارية). قد تتأخر الإشعارات ما لم تُفعّل المراقبة ويُعفَ التطبيق من تحسين البطارية.</string>
+    <string name="settings_about">حول</string>
+    <string name="settings_about_desc">إنفوك للجوال لـ InvokeAI 7.0.2 المستضاف ذاتياً. HTTPS فقط؛ تُوثق شهادات النظام والمستخدم.</string>
+    <string name="settings_save_location">تُحفظ الوسائط في Pictures/Invoke وMovies/Invoke</string>
+    <string name="settings_select">اختيار</string>
+    <string name="settings_delete_confirm">حذف الملف الشخصي «%1$s»؟</string>
+    <string name="settings_test_all">اختبار كل الخوادم</string>
+    <string name="settings_no_biometric">لا توجد وسيلة مصادقة حيوية أو قفل شاشة صالحة على هذا الجهاز.</string>
+
+    <!-- Lock -->
+    <string name="lock_title">فتح قفل إنفوك</string>
+    <string name="lock_subtitle">مصادقة لفتح خادم InvokeAI.</string>
+    <string name="lock_unlock">فتح</string>
+    <string name="lock_failed">فشلت المصادقة. حاول مرة أخرى.</string>
+
+    <!-- Transfers -->
+    <string name="upload_progress">جارٍ رفع %1$s ملف(ـات)…</string>
+    <string name="upload_success">رُفع %1$s ملف(ـات) إلى Invoke</string>
+    <string name="upload_failed">فشل الرفع: %1$s</string>
+    <string name="upload_no_server">اتصل بخادم قبل مشاركة الملفات.</string>
+    <string name="download_saved">تم حفظ %1$s</string>
+    <string name="download_failed">تعذّر حفظ %1$s: %2$s</string>
+    <string name="download_share">مشاركة</string>
+    <string name="download_batch_done">تم حفظ %1$s ملف(ـات)</string>
+    <string name="download_batch_empty">لم يُعثر على وسائط في هذه الصفحة.</string>
+
+    <!-- Notifications -->
+    <string name="notify_channel_name">تحديثات التوليد</string>
+    <string name="notify_channel_desc">إشعارات عند اكتمال أو فشل التوليد في InvokeAI</string>
+    <string name="notify_monitor_channel_name">المراقبة في الخلفية</string>
+    <string name="notify_monitor_channel_desc">إبقاء اتصال أحداث InvokeAI حياً</string>
+    <string name="notify_upload_channel_name">الرفوعات</string>
+    <string name="notify_upload_channel_desc">تقدم الرفع إلى InvokeAI</string>
+    <string name="notify_finished_title">اكتمل التوليد</string>
+    <string name="notify_failed_title">فشل التوليد</string>
+    <string name="notify_finished_body">اكتملت الدفعة %1$s على %2$s</string>
+    <string name="notify_failed_body">فشلت الدفعة %1$s على %2$s: %3$s</string>
+    <string name="notify_monitor_title">مراقبة InvokeAI</string>
+    <string name="notify_monitor_body">متصل بـ %1$s — في انتظار اكتمال التوليد</string>
+    <string name="notify_upload_title">جارٍ الرفع إلى InvokeAI</string>
+
+    <!-- Toasts -->
+    <string name="toast_auto_switched">تم التبديل إلى %1$s</string>
+    <string name="toast_external_blocked">فُتح في المتصفح</string>
+    <string name="toast_reloaded">تمت إعادة التحميل</string>
+    <string name="toast_saved">تم الحفظ</string>
+
+    <!-- Common -->
+    <string name="common_ok">حسناً</string>
+    <string name="common_cancel">إلغاء</string>
+    <string name="common_close">إغلاق</string>
+    <string name="common_retry">إعادة المحاولة</string>
+    <string name="common_done">تم</string>
+    <string name="common_test_result_ok">InvokeAI 7 متاح</string>
+    <string name="common_test_result_fail">غير متاح</string>
+</resources>

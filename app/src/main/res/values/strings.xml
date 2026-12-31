@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Invoke Mobile</string>
+
+    <!-- Setup -->
+    <string name="setup_title">Connect to InvokeAI</string>    <string name="setup_subtitle">Enter your self-hosted InvokeAI 7 server address. Only HTTPS is allowed so your sign-in stays safe.</string>
+    <string name="setup_label">Server address</string>
+    <string name="setup_placeholder">https://192.168.1.10:9090</string>
+    <string name="setup_test">Test connection</string>
+    <string name="setup_save">Save and continue</string>
+    <string name="setup_https_only">HTTPS only — plain HTTP is blocked</string>
+    <string name="setup_profiles_title">Server profiles</string>
+    <string name="setup_add_profile">Add server</string>
+    <string name="setup_profile_name">Profile name</string>
+    <string name="setup_profile_name_hint">Home IP / Tailscale</string>
+    <string name="setup_tailscale">Tailscale / remote address</string>
+    <string name="setup_auto_switch">Automatically switch to a reachable server</string>
+    <string name="setup_delete">Delete</string>
+    <string name="setup_active">Active</string>
+    <string name="setup_reachable">Reachable</string>
+    <string name="setup_unreachable">Not reachable</string>
+    <string name="setup_testing">Testing…</string>
+    <string name="setup_no_profiles">No server saved yet</string>
+    <string name="setup_hint_subpath">Subpaths are supported, e.g. https://example.com/invoke/</string>
+    <string name="setup_ca_hint">Using a Caddy root CA? Install it in Android\'s CA store; system and user CAs are trusted.</string>
+
+    <!-- Demo mode -->
+    <string name="demo_try">Explore the demo app</string>
+    <string name="demo_hint">No server needed — a bundled mock of the Invoke interface so you can try every shortcut first.</string>
+    <string name="demo_title">Demo (no server)</string>
+    <string name="demo_exit">Exit demo</string>
+
+    <!-- Errors -->
+    <string name="error_empty_url">Enter a server address first.</string>
+    <string name="error_invalid_url">That does not look like a valid address.</string>
+    <string name="error_http_not_allowed">Plain HTTP is not allowed. Use https:// (or a Tailscale HTTPS address).</string>
+    <string name="error_credentials_in_url">Remove the username/password from the address.</string>
+    <string name="error_connection_failed">Could not reach the server. Check the address, your network, and that InvokeAI is running.</string>
+    <string name="error_certificate">TLS certificate rejected. If you use a Caddy root CA, install it on your phone under Settings → Security → Install from storage.</string>
+    <string name="error_timeout">The server took too long to respond.</string>
+    <string name="error_unexpected">Could not verify the server: %1$s</string>
+    <string name="error_not_invoke">The address responded, but InvokeAI\'s API was not found at %1$s/api/v1/auth/status.</string>
+
+    <!-- Web -->
+    <string name="home_offline_title">You are offline</string>
+    <string name="home_offline_body">Connect to Wi-Fi or mobile data, then retry. If you use Tailscale, make sure it is connected.</string>
+    <string name="home_retry">Retry</string>
+    <string name="home_error_title">The page could not load</string>
+    <string name="home_error_body">%1$s</string>
+    <string name="home_loading">Loading InvokeAI…</string>
+
+    <!-- Navigation -->
+    <string name="nav_open_drawer">Open menu</string>
+    <string name="nav_close_drawer">Close menu</string>
+    <string name="nav_generate">Generate</string>
+    <string name="nav_canvas">Canvas</string>
+    <string name="nav_gallery">Gallery</string>
+    <string name="nav_workflows">Workflows</string>
+    <string name="nav_upscale">Upscale</string>
+    <string name="nav_video">Video</string>
+    <string name="nav_models">Models</string>
+    <string name="nav_queue">Queue</string>
+    <string name="nav_settings">Settings</string>
+    <string name="nav_profiles">Servers</string>
+    <string name="nav_reload">Reload</string>
+    <string name="nav_fullscreen">Full screen</string>
+    <string name="nav_exit_fullscreen">Exit full screen</string>
+    <string name="nav_zoom">Zoom</string>
+    <string name="nav_landscape">Landscape</string>
+    <string name="nav_desktop_width">Desktop width</string>
+    <string name="nav_download_media">Save media on page</string>
+    <string name="nav_share_page">Share link</string>
+    <string name="nav_back">Back</string>
+    <string name="nav_forward">Forward</string>
+    <string name="nav_home">Invoke home</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_servers">Servers</string>
+    <string name="settings_appearance">Appearance</string>
+    <string name="settings_theme">Theme</string>
+    <string name="settings_follow_system">Follow system</string>
+    <string name="settings_light">Light</string>
+    <string name="settings_dark">Dark</string>
+    <string name="settings_dynamic_color">Material You dynamic color</string>
+    <string name="settings_dynamic_color_desc">Use colors from your Android wallpaper (Android 12+)</string>
+    <string name="settings_language">Language</string>
+    <string name="settings_system">System default</string>
+    <string name="settings_english">English</string>
+    <string name="settings_arabic">العربية</string>
+    <string name="settings_display">Display</string>
+    <string name="settings_zoom_mode">WebView pinch zoom</string>
+    <string name="settings_zoom_mode_desc">Off by default so Invoke Canvas keeps its own pinch gestures</string>
+    <string name="settings_desktop_width">Desktop width layout</string>
+    <string name="settings_desktop_width_desc">Force wide desktop layout instead of the phone layout</string>
+    <string name="settings_landscape">Landscape mode</string>
+    <string name="settings_keep_screen_on">Keep screen on while generating</string>
+    <string name="settings_keep_screen_on_desc">Wakes and holds the screen during active generations</string>
+    <string name="settings_security">Privacy and security</string>
+    <string name="settings_biometric">Fingerprint / biometric lock</string>
+    <string name="settings_biometric_desc">Require authentication when returning to the app</string>
+    <string name="settings_notifications">Generation notifications</string>
+    <string name="settings_notifications_desc">Notify when a queued generation completes or fails</string>
+    <string name="settings_background_monitor">Background monitor</string>
+    <string name="settings_background_monitor_desc">Foreground service that keeps the Invoke event connection alive outside the app</string>
+    <string name="settings_battery_note">Android limits background work (Doze, App Standby, battery saver). Notifications can be delayed unless the background monitor is enabled and battery optimization is off for this app.</string>
+    <string name="settings_about">About</string>
+    <string name="settings_about_desc">Invoke Mobile for self-hosted InvokeAI 7.0.2. HTTPS only; system and user CAs trusted.</string>
+    <string name="settings_save_location">Media is saved to Pictures/Invoke and Movies/Invoke</string>
+    <string name="settings_select">Select</string>
+    <string name="settings_delete_confirm">Delete profile «%1$s»?</string>
+    <string name="settings_test_all">Test all profiles</string>
+    <string name="settings_no_biometric">This device has no usable biometric or screen-lock credential.</string>
+
+    <!-- Lock -->
+    <string name="lock_title">Unlock Invoke Mobile</string>
+    <string name="lock_subtitle">Authenticate to open your InvokeAI server.</string>
+    <string name="lock_unlock">Unlock</string>
+    <string name="lock_failed">Authentication failed. Try again.</string>
+
+    <!-- Transfers -->
+    <string name="upload_progress">Uploading %1$s file(s)…</string>
+    <string name="upload_success">Uploaded %1$s file(s) to Invoke</string>
+    <string name="upload_failed">Upload failed: %1$s</string>
+    <string name="upload_no_server">Connect to a server before sharing files.</string>
+    <string name="download_saved">Saved %1$s</string>
+    <string name="download_failed">Could not save %1$s: %2$s</string>
+    <string name="download_share">Share</string>
+    <string name="download_batch_done">Saved %1$s file(s)</string>
+    <string name="download_batch_empty">No media found on this page.</string>
+
+    <!-- Notifications -->
+    <string name="notify_channel_name">Generation updates</string>
+    <string name="notify_channel_desc">Notifications when InvokeAI finishes or fails a generation</string>
+    <string name="notify_monitor_channel_name">Background monitor</string>
+    <string name="notify_monitor_channel_desc">Keeps the InvokeAI event connection alive</string>
+    <string name="notify_upload_channel_name">Uploads</string>
+    <string name="notify_upload_channel_desc">Progress of uploads to InvokeAI</string>
+    <string name="notify_finished_title">Generation finished</string>
+    <string name="notify_failed_title">Generation failed</string>
+    <string name="notify_finished_body">Batch %1$s completed on %2$s</string>
+    <string name="notify_failed_body">Batch %1$s failed on %2$s: %3$s</string>
+    <string name="notify_monitor_title">Monitoring InvokeAI</string>
+    <string name="notify_monitor_body">Connected to %1$s — watching for completed generations</string>
+    <string name="notify_upload_title">Uploading to InvokeAI</string>
+
+    <!-- Toasts -->
+    <string name="toast_auto_switched">Switched to %1$s</string>
+    <string name="toast_external_blocked">Opened in your browser</string>
+    <string name="toast_reloaded">Reloaded</string>
+    <string name="toast_saved">Saved</string>
+
+    <!-- Common -->
+    <string name="common_ok">OK</string>
+    <string name="common_cancel">Cancel</string>
+    <string name="common_close">Close</string>
+    <string name="common_retry">Retry</string>
+    <string name="common_done">Done</string>
+    <string name="common_test_result_ok">InvokeAI 7 reachable</string>
+    <string name="common_test_result_fail">Not reachable</string>
+</resources>
