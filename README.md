@@ -31,10 +31,11 @@ the desktop UI can't give you:
 
 ## Quick start (no Android knowledge needed)
 
-1. **Get the APK** — open this repo's **Actions** tab → latest **Build** run →
-   **Artifacts** → `invoke-mobile-debug-apk` (or a `invoke-mobile-release-apk` if a signed release
-   was configured). Unzip on your phone and install the `.apk` inside
-   (Android asks to allow installs once).
+1. **Get the APK** — go to **[Releases](../../releases)** → **v1.0.0** → **Assets** →
+   download **`invoke-mobile-debug.apk`** and open it on your phone (Android asks to allow
+   installs once). The APK on the release is refreshed automatically on every push to `main`.
+   Prefer a freshly-built one? **Actions** → latest **Build** run → **Artifacts** →
+   `invoke-mobile-debug-apk` (or `invoke-mobile-release-apk` if a signed release is configured).
 2. **Try it** — on first launch, tap **“Explore the demo app”**. Swipe through the mock UI to see
    what Generate, Canvas, Upscale, Video, Workflows, Models and Queue look like. Exit from the drawer.
 3. **Connect** — back on the setup screen, enter your server address (**https only**), e.g.
