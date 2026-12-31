@@ -68,7 +68,6 @@ android {
     }
     lint {
         abortOnError = true
-        warnAsError = false
         checkReleaseBuilds = false
         disable += setOf("MissingTranslation", "LockedOrientationActivity")
     }
