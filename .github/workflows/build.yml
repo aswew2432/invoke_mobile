@@ -43,10 +43,13 @@ jobs:
       - name: Diagnostics on failure
         if: failure()
         run: |
-          'grep' -E '^e: ' /tmp/gradle_tests.log 2>/dev/null | 'head' -n 25 | sed 's/%/%%/g' | while IFS= read -r line; do
+          'grep' -E '^e: ' /tmp/gradle_tests.log 2>/dev/null | 'head' -n 15 | sed 's/%/%%/g' | while IFS= read -r line; do
             echo "::error title=kotlin-err::$line"
           done
-          'awk' '/FAILURE: Build failed|What went wrong/{found=1} found' /tmp/gradle_tests.log 2>/dev/null | 'head' -n 8 | sed 's/%/%%/g' | while IFS= read -r line; do
+          'grep' -hE 'Error:|error: |Lint found' /tmp/gradle_lint.log 2>/dev/null | 'head' -n 20 | sed 's/%/%%/g' | while IFS= read -r line; do
+            echo "::error title=lint-err::$line"
+          done
+          'awk' '/FAILURE: Build failed|What went wrong/{found=1} found' /tmp/gradle_tests.log /tmp/gradle_lint.log 2>/dev/null | 'head' -n 8 | sed 's/%/%%/g' | while IFS= read -r line; do
             echo "::error title=fail-block::$line"
           done
 
