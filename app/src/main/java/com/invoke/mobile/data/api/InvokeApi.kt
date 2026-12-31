@@ -232,7 +232,9 @@ object InvokeApiParsing {
                     starred = o.optBoolean("starred", false),
                     isIntermediate = o.optBoolean("is_intermediate", false),
                     createdAt = o.optString("created_at", null),
-                    durationSeconds = if (o.isNull("duration")) null else o.optDouble("duration"),
+                    // `has()` guard: isNull() on a *missing* key differs between Android's
+                    // org.json (true) and the JVM artifact (false) — make it explicit.
+                    durationSeconds = if (o.has("duration") && !o.isNull("duration")) o.optDouble("duration") else null,
                 )
             )
         }
@@ -286,11 +288,11 @@ object InvokeApiParsing {
             val name = o.optString("name", "").ifBlank { continue }
             models.add(
                 ModelInfo(
-                    key = o.optString("key", null),
+                    key = if (o.has("key") && !o.isNull("key")) o.optString("key") else null,
                     name = name,
-                    base = o.optString("base", null),
-                    type = o.optString("type", null),
-                    format = o.optString("format", null),
+                    base = if (o.has("base") && !o.isNull("base")) o.optString("base") else null,
+                    type = if (o.has("type") && !o.isNull("type")) o.optString("type") else null,
+                    format = if (o.has("format") && !o.isNull("format")) o.optString("format") else null,
                 )
             )
         }
