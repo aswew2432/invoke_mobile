@@ -1,11 +1,15 @@
 package com.invoke.mobile.notifications
 
+import android.Manifest
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import com.invoke.mobile.MainActivity
 import com.invoke.mobile.R
 
@@ -64,8 +68,14 @@ object Notifier {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
-    private fun canNotify(context: Context): Boolean =
-        NotificationManagerCompat.from(context).areNotificationsEnabled()
+    private fun canNotify(context: Context): Boolean {
+        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            return ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
+                PackageManager.PERMISSION_GRANTED
+        }
+        return true
+    }
 
     /** De-duplicates repeated queue events for the same item/status. */
     private fun shouldNotify(key: String): Boolean =

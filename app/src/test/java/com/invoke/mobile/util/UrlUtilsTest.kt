@@ -73,7 +73,7 @@ class UrlUtilsTest {
 
     @Test
     fun `non-http schemes are rejected`() {
-        assertEquals(R.string.error_invalid_url, invalid("ftp://example.com"))
+        assertEquals(R.string.error_http_not_allowed, invalid("ftp://example.com"))
         assertEquals(R.string.error_invalid_url, invalid("not a url at all"))
     }
 
