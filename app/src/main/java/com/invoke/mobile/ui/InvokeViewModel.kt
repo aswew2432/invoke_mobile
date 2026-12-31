@@ -212,6 +212,14 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
     private val invokeApi = InvokeApi(httpClient.client)
     val apiClient: okhttp3.OkHttpClient get() = httpClient.client
 
+    /** Native Generate screen: family graph builders + queue submission + per-family settings. */
+    val generation = com.invoke.mobile.ui.generation.GenerationController(
+        app,
+        invokeApi,
+        { currentServerUrl() },
+        { emit(it) },
+    )
+
     // --- Native app shell: tabs (Home / Gallery / Queue / Invoke UI) ---
 
     private val _appTab = MutableStateFlow(AppTab.HOME)
@@ -670,6 +678,29 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Uploads pictures/videos from the phone into the server's USER category. */
+
+    /** Uploads picked images as intermediate inputs and attaches them as Generate references. */
+    fun uploadGenerationReference(uris: List<android.net.Uri>, kind: String, isControl: Boolean, controlModelKey: String?) {
+        val server = currentServerUrl() ?: run {
+            emit(ToastEvent.Res(R.string.upload_no_server))
+            return
+        }
+        launchGuarded {
+            for (uri in uris) {
+                try {
+                    val name = mediaRepository.uploadReferenceImage(server, uri)
+                    if (name != null) {
+                        generation.addReferenceImage(name, kind, controlModelKey, isControl)
+                    } else {
+                        emit(ToastEvent.Text("Upload failed: server returned no image name"))
+                    }
+                } catch (e: Exception) {
+                    emit(ToastEvent.Text(e.message ?: "Upload failed"))
+                }
+            }
+        }
+    }
+
     fun uploadFromPhone(uris: List<android.net.Uri>) {
         val server = currentServerUrl() ?: return
         if (uris.isEmpty()) return
@@ -867,6 +898,7 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
         val listener = object : QueueEventListener {
             override fun onQueueItemCompleted(batchId: String?, itemId: String?) {
                 GenerationStateBus.setActive(false)
+                generation.onQueueItemFinished(batchId, failed = false, errorMessage = null)
                 if (settings.generationNotifications && batchId != null) {
                     val name = _activeProfile.value?.name ?: server.displayHost
                     com.invoke.mobile.notifications.Notifier.notifyGeneration(
@@ -881,6 +913,7 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
 
             override fun onQueueItemFailed(batchId: String?, itemId: String?, errorMessage: String?) {
                 GenerationStateBus.setActive(false)
+                generation.onQueueItemFinished(batchId, failed = true, errorMessage = errorMessage)
                 if (settings.generationNotifications) {
                     val name = _activeProfile.value?.name ?: server.displayHost
                     com.invoke.mobile.notifications.Notifier.notifyGeneration(
@@ -896,6 +929,14 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
                         dedupKey = "fail:${batchId ?: itemId}",
                     )
                 }
+            }
+
+            override fun onGenerationProgress(batchId: String?, itemId: String?, message: String?, percentage: Double?, previewDataUrl: String?) {
+                generation.onGenerationProgress(batchId, itemId, message, percentage, previewDataUrl)
+            }
+
+            override fun onGenerationImage(batchId: String?, itemId: String?, imageName: String) {
+                generation.onGenerationImage(batchId, itemId, imageName)
             }
 
             override fun onQueueBusy() {

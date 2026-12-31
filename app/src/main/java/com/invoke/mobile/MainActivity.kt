@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.Public
@@ -57,6 +58,7 @@ import com.invoke.mobile.ui.components.FileChooserHolder
 import com.invoke.mobile.ui.components.FileChooserResult
 import com.invoke.mobile.ui.i18n.applyAppLocale
 import com.invoke.mobile.ui.i18n.isRtlLanguage
+import com.invoke.mobile.ui.screens.GenerationScreen
 import com.invoke.mobile.ui.screens.GalleryScreen
 import com.invoke.mobile.ui.screens.HomeScreen
 import com.invoke.mobile.ui.screens.LockScreen
@@ -69,6 +71,7 @@ import com.invoke.mobile.ui.theme.InvokeTheme
 
 private val appTabs = listOf(
     Triple(AppTab.HOME, Icons.Filled.Home, R.string.nav_home),
+    Triple(AppTab.GENERATE, Icons.Filled.AutoAwesome, R.string.nav_generate),
     Triple(AppTab.GALLERY, Icons.Filled.PhotoLibrary, R.string.nav_gallery),
     Triple(AppTab.QUEUE, Icons.Filled.ReceiptLong, R.string.nav_queue),
     Triple(AppTab.WEBUI, Icons.Filled.Public, R.string.nav_webui),
@@ -217,6 +220,9 @@ class MainActivity : FragmentActivity() {
                                             viewModel = viewModel,
                                             onOpenSettings = { settingsOpen = true },
                                         )
+                                    }
+                                    if (appTab == AppTab.GENERATE) {
+                                        GenerationScreen(viewModel)
                                     }
                                     if (appTab == AppTab.GALLERY) {
                                         GalleryScreen(viewModel)

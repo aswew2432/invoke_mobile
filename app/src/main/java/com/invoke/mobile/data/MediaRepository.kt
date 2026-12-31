@@ -97,6 +97,35 @@ class MediaRepository(
 
     private class HttpStatusException(val code: Int, message: String) : IOException(message)
 
+    /**
+     * Uploads one image as an intermediate generation input (POST api/v1/images/upload
+     * with image_category=user&is_intermediate=true, the 7.0.2 route the web frontend's
+     * reference-image upload uses) and returns the server's image_name.
+     */
+    suspend fun uploadReferenceImage(server: ServerUrl, uri: Uri): String? = withContext(Dispatchers.IO) {
+        val resolver = context.contentResolver
+        val mime = resolver.getType(uri) ?: "image/jpeg"
+        val name = displayNameOf(uri) ?: "reference.jpg"
+        val size = runCatching {
+            resolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+        }.getOrDefault(-1L)
+        val body = UriRequestBody(runCatching { resolver.openInputStream(uri) }.getOrNull(), mime, size)
+        val part = MultipartBody.Builder()
+            .setType(MultipartBody.FORM)
+            .addFormDataPart("file", name, body)
+            .build()
+        val request = Request.Builder()
+            .url(server.apiUrl("api/v1/images/upload?image_category=user&is_intermediate=true"))
+            .post(part)
+            .header("Content-Type", part.contentType().toString())
+            .build()
+        http.client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("HTTP ${response.code}: ${response.message.ifEmpty { "upload failed" }}")
+            val json = response.body?.string()?.let { org.json.JSONObject(it) } ?: return@use null
+            json.optString("image_name").takeIf { it.isNotBlank() }
+        }
+    }
+
     private suspend fun uploadOne(server: ServerUrl, uri: Uri): SaveOutcome = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
         val mime = resolver.getType(uri) ?: guessMime(uri)

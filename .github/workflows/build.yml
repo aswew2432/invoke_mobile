@@ -8,6 +8,8 @@ jobs:
   build:
     name: Unit tests, lint and debug APK
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -42,19 +44,27 @@ jobs:
 
       - name: Diagnostics on failure
         if: failure()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          'grep' -E '^e: ' /tmp/gradle_tests.log 2>/dev/null | 'head' -n 15 | sed 's/%/%%/g' | while IFS= read -r line; do
-            echo "::error title=kotlin-err::$line"
-          done
-          'grep' -E 'FAILED' /tmp/gradle_tests.log 2>/dev/null | 'head' -n 20 | sed 's/%/%%/g' | while IFS= read -r line; do
+          'python3' tools/ci_report.py && echo "::error title=mark::python-ok" || echo "::error title=mark::python-fail-rc=$?"
+          SHA=$('gh' api "repos/$GITHUB_REPOSITORY/contents/ci-test-report.md?ref=$GITHUB_REF_NAME" --jq '.sha' 2>/dev/null || true)
+          if [ -n "$SHA" ]; then
+            'gh' api -X PUT "repos/$GITHUB_REPOSITORY/contents/ci-test-report.md" -f message="CI: test failure report" -f branch="$GITHUB_REF_NAME" -f sha="$SHA" -f content="$(cat /tmp/failreport.b64)" > /tmp/put.out 2>&1 && echo "::error title=mark::upload-ok" || echo "::error title=mark::upload-fail $(head -c 220 /tmp/put.out | tr '\n' ' ')"
+          else
+            'gh' api -X PUT "repos/$GITHUB_REPOSITORY/contents/ci-test-report.md" -f message="CI: test failure report" -f branch="$GITHUB_REF_NAME" -f content="$(cat /tmp/failreport.b64)" > /tmp/put.out 2>&1 && echo "::error title=mark::upload-ok" || echo "::error title=mark::upload-fail $(head -c 220 /tmp/put.out | tr '\n' ' ')"
+          fi
+          'grep' -E 'FAILED' /tmp/gradle_tests.log 2>/dev/null | 'head' -n 25 | sed 's/%/%%/g' | while IFS= read -r line; do
             echo "::error title=test-failed::$line"
           done
-          'grep' -hE 'Error:|error: |Lint found' /tmp/gradle_lint.log 2>/dev/null | 'head' -n 20 | sed 's/%/%%/g' | while IFS= read -r line; do
-            echo "::error title=lint-err::$line"
+          'grep' -E '^e: ' /tmp/gradle_tests.log 2>/dev/null | 'head' -n 8 | sed 's/%/%%/g' | while IFS= read -r line; do
+            echo "::error title=kotlin-err::$line"
           done
-          'awk' '/FAILURE: Build failed|What went wrong/{found=1} found' /tmp/gradle_tests.log /tmp/gradle_lint.log 2>/dev/null | 'head' -n 8 | sed 's/%/%%/g' | while IFS= read -r line; do
-            echo "::error title=fail-block::$line"
+          'grep' -E 'FAILED' /tmp/gradle_tests.log 2>/dev/null | 'head' -n 8 | sed 's/%/%%/g' | while IFS= read -r line; do
+            echo "::error title=test-failed::$line"
           done
+          exit 0
 
       - name: Upload debug APK artifact
         uses: actions/upload-artifact@v4

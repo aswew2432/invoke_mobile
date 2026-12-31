@@ -1,5 +1,8 @@
 package com.invoke.mobile.data.api
 
+import com.invoke.mobile.data.generation.FamilyCaps
+import com.invoke.mobile.data.generation.Submission
+import com.invoke.mobile.data.generation.parseCapabilities
 import com.invoke.mobile.util.ServerUrl
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -243,6 +246,89 @@ class InvokeApi(private val client: OkHttpClient) {
             return response.body?.string().orEmpty()
         }
     }
+
+    // ------------------------------------------------------------------
+    // Generation: capabilities, enqueue_batch, acknowledge, cancel (7.0.2 routes)
+    // ------------------------------------------------------------------
+
+    /** Architecture capabilities table (GET api/v2/models/capabilities → list[ArchitectureCapabilities]). */
+    suspend fun capabilities(server: ServerUrl): List<FamilyCaps> = withContext(Dispatchers.IO) {
+        val body = execute(server.apiUrl("api/v2/models/capabilities").toHttpUrl()!!)
+        parseCapabilities(body)
+    }
+
+    /**
+     * POST api/v1/queue/default/enqueue_batch — the exact call the web frontend's
+     * enqueueGenerate makes (submissionApi.ts:77). Server errors surface in full:
+     * FastAPI {detail: …} bodies are extracted verbatim.
+     */
+    suspend fun enqueueBatch(server: ServerUrl, body: JSONObject): Triple<String, Int, List<Long>> =
+        withContext(Dispatchers.IO) {
+            val response = postForBody(server, "api/v1/queue/default/enqueue_batch", body)
+            Submission.parseEnqueueResult(response)
+        }
+
+    /** POST api/v1/queue/default/enqueue_batch/acknowledge {idempotency_key} (submissionApi.ts:26). */
+    suspend fun acknowledgeBatch(server: ServerUrl, idempotencyKey: String) = withContext(Dispatchers.IO) {
+        postForBody(
+            server,
+            "api/v1/queue/default/enqueue_batch/acknowledge",
+            JSONObject().put("idempotency_key", idempotencyKey),
+        )
+        Unit
+    }
+
+    /** PUT api/v1/queue/default/cancel_by_batch_ids {batch_ids: [...]} (session_queue.py:625). */
+    suspend fun cancelByBatchIds(server: ServerUrl, batchId: String) = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url(server.apiUrl("api/v1/queue/default/cancel_by_batch_ids"))
+            .put(JSONObject().put("batch_ids", JSONArray(listOf(batchId))).toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw InvokeApiException("HTTP ${response.code}", response.code)
+        }
+        Unit
+    }
+
+    /** POST returning the body; non-2xx throws with the server's full detail text. */
+    private fun postForBody(server: ServerUrl, path: String, payload: JSONObject): String {
+        val request = Request.Builder()
+            .url(server.apiUrl(path))
+            .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+        client.newCall(request).execute().use { response ->
+            val text = response.body?.string().orEmpty()
+            if (!response.isSuccessful) throw InvokeApiException(serverErrorText(response.code, text), response.code)
+            return text
+        }
+    }
+}
+
+/** Full server error text: FastAPI {"detail": "..."} or {"detail": [{loc, msg}...]} shown verbatim. */
+fun serverErrorText(code: Int, body: String): String {
+    val detail = runCatching {
+        val root = JSONObject(body)
+        val d = root.opt("detail")
+        when (d) {
+            is String -> d
+            is org.json.JSONArray -> (0 until d.length()).joinToString("; ") { i ->
+                val o = d.optJSONObject(i)
+                if (o != null) {
+                    val la = o.optJSONArray("loc")
+                    var loc = ""
+                    if (la != null) {
+                        for (j in 0 until la.length()) {
+                            if (j > 0) loc += "."
+                            loc += la.optString(j)
+                        }
+                    }
+                    "${if (loc.isBlank()) "" else "$loc: "}${o.optString("msg")}"
+                } else d.optString(i)
+            }
+            else -> null
+        }
+    }.getOrNull()
+    return if (detail.isNullOrBlank()) "HTTP $code${if (body.isBlank()) "" else "\n$body"}" else "HTTP $code: $detail"
 }
 
 class InvokeApiException(message: String, val httpCode: Int? = null) : IOException(message)
@@ -286,6 +372,9 @@ data class ModelInfo(
     val base: String?,
     val type: String?,
     val format: String?,
+    val variant: String? = null,
+    /** The full server record, used to build exact ModelIdentifier fields for graph nodes. */
+    val raw: JSONObject? = null,
 )
 
 data class BoardInfo(
@@ -390,6 +479,8 @@ object InvokeApiParsing {
                     base = if (o.has("base") && !o.isNull("base")) o.optString("base") else null,
                     type = if (o.has("type") && !o.isNull("type")) o.optString("type") else null,
                     format = if (o.has("format") && !o.isNull("format")) o.optString("format") else null,
+                    variant = if (o.has("variant") && !o.isNull("variant")) o.optString("variant") else null,
+                    raw = o,
                 )
             )
         }
