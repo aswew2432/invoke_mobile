@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Trust the Android system CA store AND user-installed CAs (for example a
+  Caddy root CA installed on the phone). Plain HTTP is forbidden globally.
+  SSL errors are never bypassed in the WebView or in OkHttp.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
