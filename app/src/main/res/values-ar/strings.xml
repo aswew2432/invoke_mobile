@@ -33,6 +33,14 @@
     <string name="cert_retry">إعادة المحاولة</string>
     <string name="cert_change_server">تغيير الخادم</string>
 
+    <!-- Certificate failures -->
+    <string name="cert_title">الشهادة غير موثوقة</string>
+    <string name="cert_body">تعذر على التطبيق التحقق من %1$s. شهادة TLS غير صادرة من جهة يوثق بها هاتفك — وهو أمر معتاد لشهادة Caddy الجذرية أو شهادة موقعة ذاتياً غير مثبتة على الجهاز. لا يتجاوز التطبيق أخطاء الشهادات أبداً.</string>
+    <string name="cert_details">التفاصيل: %1$s</string>
+    <string name="cert_hint">للوثوق بخادمك: ثبّت شهادته الجذرية على الهاتف (الإعدادات ← الأمان ← تثبيت شهادة ← شهادة CA)، ثم أعد المحاولة.</string>
+    <string name="cert_retry">إعادة المحاولة</string>
+    <string name="cert_change_server">تغيير الخادم</string>
+
     <!-- Errors -->
     <string name="error_empty_url">أدخل عنوان الخادم أولاً.</string>
     <string name="error_invalid_url">لا يبدو أن هذا عنوان صالح.</string>
