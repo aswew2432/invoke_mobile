@@ -60,6 +60,38 @@ jobs:
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
 
+  publish:
+    name: Publish debug APK to GitHub Release
+    runs-on: ubuntu-latest
+    needs: build
+    # Publishes the built APK as a real asset on the v1.0.0 release (created if missing),
+    # so the Releases page always offers a downloadable .apk of the latest main build.
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/main') || github.event_name == 'workflow_dispatch'
+    permissions:
+      contents: write
+    steps:
+      - name: Download built APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: invoke-mobile-debug-apk
+
+      - name: Upload APK to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk=$(find . -name "*.apk" | head -n 1)
+          if [ -z "$apk" ]; then
+            echo "No APK found in the downloaded artifact" >&2
+            exit 1
+          fi
+          cp "$apk" invoke-mobile-debug.apk
+          ls -lh invoke-mobile-debug.apk
+          gh release view v1.0.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create v1.0.0 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "Invoke Mobile (latest main build)" \
+              --notes "Automated debug APK build from main. Install by downloading invoke-mobile-debug.apk and opening it on your phone."
+          gh release upload v1.0.0 invoke-mobile-debug.apk --repo "$GITHUB_REPOSITORY" --clobber
+
   release:
     name: Signed release APK (optional, via GitHub Secrets)
     runs-on: ubuntu-latest
