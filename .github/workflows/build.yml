@@ -46,40 +46,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set +e
           'grep' -E '^e: ' /tmp/gradle_tests.log 2>/dev/null | 'head' -n 15 | sed 's/%/%%/g' | while IFS= read -r line; do
             echo "::error title=kotlin-err::$line"
           done
           'grep' -E 'FAILED' /tmp/gradle_tests.log 2>/dev/null | 'head' -n 20 | sed 's/%/%%/g' | while IFS= read -r line; do
             echo "::error title=test-failed::$line"
           done
-          'python3' -c "
-          import glob, re, html, os, base64
-          lines = []
-          files = sorted(glob.glob('app/build/test-results/testDebugUnitTest/*.xml'))
-          lines.append('xml files: %d' % len(files))
-          for f in files:
-              s = open(f, encoding='utf-8', errors='replace').read()
-              lines.append('')
-              lines.append('### ' + os.path.basename(f))
-              for m in re.finditer(r'<(?:failure|error)[^>]*?message="([^"]*)"', s):
-                  lines.append('- MSG: ' + html.unescape(m.group(1)).replace('\n', ' ')[:500])
-              if '<failure' not in s and '<error' not in s:
-                  lines.append('- (no failure elements)')
-          tail = open('/tmp/gradle_tests.log', encoding='utf-8', errors='replace').read()[-4000:] if os.path.exists('/tmp/gradle_tests.log') else 'no log'
-          lines.append('')
-          lines.append('### gradle_tests.log tail')
-          lines.append('\`\`\`')
-          lines.append(tail)
-          lines.append('\`\`\`')
-          report = '\n'.join(lines)
-          sys_err = ''
-          print('REPORT-LEN ' + str(len(report)))
-          open('/tmp/failreport.md', 'w', encoding='utf-8').write(report)
-          b = base64.b64encode(report.encode('utf-8')).decode('ascii')
-          open('/tmp/failreport.b64', 'w').write(b)
-          " || echo "::error title=report::python report generation failed"
-          'gh' api -X PUT "repos/$GITHUB_REPOSITORY/contents/ci-test-report.md" -f message="CI: test failure report" -f branch="$GITHUB_REF_NAME" -f content="$(cat /tmp/failreport.b64 2>/dev/null)" >/dev/null 2>&1 && echo "REPORT-UPLOADED" || echo "::error title=report::contents upload failed"
+          'python3' tools/ci_report.py || echo "::error title=report::python report generation failed"
+          'gh' api -X PUT "repos/$GITHUB_REPOSITORY/contents/ci-test-report.md" -f message="CI: test failure report" -f branch="$GITHUB_REF_NAME" -f content=@/tmp/failreport.b64 >/dev/null 2>&1 && echo "REPORT-UPLOADED" || echo "::error title=report::contents upload failed"
           exit 0
 
       - name: Upload debug APK artifact
