@@ -3,6 +3,7 @@ package com.invoke.mobile.ui.i18n
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
+import android.os.LocaleList
 import com.invoke.mobile.data.AppLanguage
 import java.util.Locale
 
@@ -14,17 +15,9 @@ fun applyAppLocale(context: Context, language: AppLanguage): Context {
     }
     val config = Configuration(context.resources.configuration)
     if (locale != null) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            config.setLocales(android.content.res.LocaleList(locale))
-        } else {
-            @Suppress("DEPRECATION")
-            config.setLocale(locale)
-        }
-    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        config.setLocales(android.content.res.LocaleList.getEmptyLocaleList())
+        config.setLocales(LocaleList(locale))
     } else {
-        @Suppress("DEPRECATION")
-        config.setLocale(Locale.getDefault())
+        config.setLocales(LocaleList.getEmptyLocaleList())
     }
     return context.createConfigurationContext(config)
 }

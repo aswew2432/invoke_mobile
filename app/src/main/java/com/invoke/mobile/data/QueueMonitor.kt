@@ -45,22 +45,22 @@ class QueueMonitor(
         val options = io.socket.client.IO.Options().apply {
             path = server.socketPath()
             reconnection = true
-            reconnectionDelay = 2000.0
-            reconnectionDelayMax = 30000.0
-            timeout = 20000.0
+            reconnectionDelay = 2000L
+            reconnectionDelayMax = 30000L
+            timeout = 20000L
             auth = mapOf("token" to token)
         }
         val newSocket = io.socket.client.IO.socket(server.origin, options)
         socket = newSocket
-        newSocket.on(io.socket.client.Manager.EVENT_CONNECT) {
+        newSocket.on(io.socket.client.Socket.EVENT_CONNECT) {
             scope.launch { connected.value = true; listener.onConnectionChanged(true) }
             newSocket.emit("subscribe_queue", JSONObject().put("queue_id", DEFAULT_QUEUE_ID))
             checkBusy()
         }
-        newSocket.on(io.socket.client.Manager.EVENT_DISCONNECT) {
+        newSocket.on(io.socket.client.Socket.EVENT_DISCONNECT) {
             scope.launch { connected.value = false; listener.onConnectionChanged(false) }
         }
-        newSocket.on(io.socket.client.Manager.EVENT_CONNECT_ERROR) {
+        newSocket.on(io.socket.client.Socket.EVENT_CONNECT_ERROR) {
             scope.launch { connected.value = false; listener.onConnectionChanged(false) }
         }
         newSocket.on("queue_item_status_changed") { args -> handleStatusChanged(args) }
