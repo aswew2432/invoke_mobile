@@ -16,8 +16,12 @@ for f in files:
     s = open(f, encoding="utf-8", errors="replace").read()
     lines.append("")
     lines.append("### " + os.path.basename(f))
-    for m in re.finditer(r'<(?:failure|error)[^>]*?message="([^"]*)"', s):
-        lines.append("- MSG: " + html.unescape(m.group(1)).replace("\n", " ")[:500])
+    for m in re.finditer(r'<(?:failure|error)[^>]*?message="([^"]*)"[^>]*>([^<]*)', s):
+        lines.append("- MSG: " + html.unescape(m.group(1)).replace("\n", " ")[:300])
+        stack = html.unescape(m.group(2))
+        at = [ln.strip() for ln in stack.split("\n") if "at com.invoke" in ln]
+        if at:
+            lines.append("  AT: " + at[0][:200])
     if "<failure" not in s and "<error" not in s:
         lines.append("- (no failure elements)")
 tail = "no log"
