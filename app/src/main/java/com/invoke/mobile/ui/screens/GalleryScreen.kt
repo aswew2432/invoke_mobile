@@ -330,7 +330,7 @@ fun GalleryScreen(viewModel: InvokeViewModel) {
                 FilterChip(
                     selected = gallery.boardFilter != null,
                     onClick = { boardDialogMode = BoardDialogMode.FILTER },
-                    label = { Text(stringResource(R.string.board_chip, boardName)) },
+                    label = { Text(stringResource(R.string.board_chip, boardName ?: "")) },
                 )
                 if (gallery.uploading) {
                     Spacer(Modifier.width(8.dp))
