@@ -131,7 +131,7 @@ fun GalleryScreen(viewModel: InvokeViewModel) {
             onDismissRequest = { deleteConfirm = false },
             title = { Text(stringResource(R.string.gallery_delete_confirm_title)) },
             text = {
-                Text(stringResource(R.string.gallery_delete_confirm_text, listOf(gallery.selected.size.toString())))
+                Text(stringResource(R.string.gallery_delete_confirm_text, gallery.selected.size.toString()))
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -188,7 +188,7 @@ fun GalleryScreen(viewModel: InvokeViewModel) {
         topBar = {
             if (selecting) {
                 TopAppBar(
-                    title = { Text(stringResource(R.string.gallery_selected_count, listOf(gallery.selected.size.toString()))) },
+                    title = { Text(stringResource(R.string.gallery_selected_count, gallery.selected.size.toString())) },
                     navigationIcon = {
                         IconButton(onClick = { viewModel.clearSelection() }) {
                             Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.viewer_close))
@@ -330,7 +330,7 @@ fun GalleryScreen(viewModel: InvokeViewModel) {
                 FilterChip(
                     selected = gallery.boardFilter != null,
                     onClick = { boardDialogMode = BoardDialogMode.FILTER },
-                    label = { Text(stringResource(R.string.board_chip, listOf(boardName))) },
+                    label = { Text(stringResource(R.string.board_chip, boardName ?: "")) },
                 )
                 if (gallery.uploading) {
                     Spacer(Modifier.width(8.dp))
@@ -356,7 +356,7 @@ fun GalleryScreen(viewModel: InvokeViewModel) {
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(
-                            stringResource(R.string.gallery_error, listOf(gallery.error ?: "")),
+                            stringResource(R.string.gallery_error, gallery.error ?: ""),
                             color = MaterialTheme.colorScheme.error,
                             style = MaterialTheme.typography.bodyMedium,
                         )
@@ -666,7 +666,8 @@ fun GalleryViewerDialog(
             Text(
                 stringResource(
                     R.string.viewer_page_indicator,
-                    listOf((pagerState.currentPage + 1).toString(), items.size.toString()),
+                    (pagerState.currentPage + 1).toString(),
+                    items.size.toString(),
                 ),
                 color = Color.White,
                 style = MaterialTheme.typography.labelLarge,
@@ -748,7 +749,7 @@ fun GalleryViewerDialog(
                             )
                             details?.workflowName?.let {
                                 Spacer(Modifier.height(8.dp))
-                                Text(stringResource(R.string.details_workflow, listOf(it)), style = MaterialTheme.typography.bodyMedium)
+                                Text(stringResource(R.string.details_workflow, it), style = MaterialTheme.typography.bodyMedium)
                             }
                             Spacer(Modifier.height(12.dp))
                             if (detailsLoading) {

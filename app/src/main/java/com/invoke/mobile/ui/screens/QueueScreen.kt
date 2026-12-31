@@ -187,12 +187,12 @@ private fun QueueRow(item: QueueItem, viewModel: InvokeViewModel) {
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    stringResource(R.string.queue_item_label, listOf(item.itemId.toString())),
+                    stringResource(R.string.queue_item_label, item.itemId.toString()),
                     style = MaterialTheme.typography.titleSmall,
                 )
                 if (item.batchId.isNotBlank()) {
                     Text(
-                        stringResource(R.string.queue_batch_label, listOf(item.batchId)),
+                        stringResource(R.string.queue_batch_label, item.batchId),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

@@ -54,7 +54,7 @@ fun LoginScreen(
         ) {
             Text(stringResource(R.string.login_title), style = MaterialTheme.typography.headlineSmall)
             Text(
-                stringResource(R.string.login_subtitle, listOf(serverName)),
+                stringResource(R.string.login_subtitle, serverName),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

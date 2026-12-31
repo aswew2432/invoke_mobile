@@ -258,7 +258,7 @@ fun NativeDashboardScreen(
                 )
             } else if (dashboard.models.isNotEmpty()) {
                 Text(
-                    stringResource(R.string.home_models_count, listOf(dashboard.models.size.toString())),
+                    stringResource(R.string.home_models_count, dashboard.models.size.toString()),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -277,7 +277,7 @@ fun NativeDashboardScreen(
 
             if (dashboard.error != null) {
                 Text(
-                    stringResource(R.string.gallery_error, listOf(dashboard.error ?: "")),
+                    stringResource(R.string.gallery_error, dashboard.error ?: ""),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                 )
