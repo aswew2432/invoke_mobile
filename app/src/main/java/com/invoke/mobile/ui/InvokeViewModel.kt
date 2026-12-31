@@ -19,6 +19,12 @@ import com.invoke.mobile.data.ServerProbe
 import com.invoke.mobile.data.SettingsStore
 import com.invoke.mobile.data.ThemeMode
 import com.invoke.mobile.data.UploadOutcome
+import com.invoke.mobile.data.api.GalleryItem
+import com.invoke.mobile.data.api.InvokeApi
+import com.invoke.mobile.data.api.InvokeApiException
+import com.invoke.mobile.data.api.ModelInfo
+import com.invoke.mobile.data.api.QueueItem
+import com.invoke.mobile.data.api.QueueStatus
 import com.invoke.mobile.service.GenerationMonitorService
 import com.invoke.mobile.service.GenerationStateBus
 import com.invoke.mobile.util.ServerUrl
@@ -61,6 +67,36 @@ data class CertificateIssue(
     val profileId: String?,
     val serverName: String,
     val message: String?,
+)
+
+/** State of the native gallery grid (paginated GET api/v1/gallery/items/). */
+data class GalleryUiState(
+    val items: List<GalleryItem> = emptyList(),
+    val total: Int = 0,
+    val loading: Boolean = false,
+    val loadingMore: Boolean = false,
+    val hasMore: Boolean = false,
+    val error: String? = null,
+    val mediaKind: String? = null,
+    val starredOnly: Boolean = false,
+    val search: String = "",
+)
+
+/** State of the native queue screen (list_all + status). */
+data class QueueUiState(
+    val items: List<QueueItem> = emptyList(),
+    val status: QueueStatus? = null,
+    val loading: Boolean = false,
+    val error: String? = null,
+)
+
+/** State of the native dashboard (queue summary + recent outputs + models). */
+data class DashboardUiState(
+    val status: QueueStatus? = null,
+    val recent: List<GalleryItem> = emptyList(),
+    val models: List<ModelInfo> = emptyList(),
+    val loading: Boolean = false,
+    val error: String? = null,
 )
 
 class InvokeViewModel(app: Application) : AndroidViewModel(app) {
@@ -114,6 +150,36 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
     private val httpClient: HttpClientProvider = HttpClientProvider(secureStore, currentServerUrl())
     private val mediaRepository = MediaRepository(app, httpClient)
     private var inAppMonitor: QueueMonitor? = null
+
+    /** Typed REST client for the native screens; shares the HTTPS-only client + auth. */
+    private val invokeApi = InvokeApi(httpClient.client)
+    val apiClient: okhttp3.OkHttpClient get() = httpClient.client
+
+    // --- Native app shell: tabs (Home / Gallery / Queue / Invoke UI) ---
+
+    private val _appTab = MutableStateFlow(AppTab.HOME)
+    val appTab: StateFlow<AppTab> = _appTab
+
+    fun setAppTab(tab: AppTab) {
+        _appTab.value = tab
+    }
+
+    /** Dashboard quick actions jump into the full web UI at a specific tool. */
+    fun openWebRoute(hash: String) {
+        _pendingRoute.value = hash
+        _appTab.value = AppTab.WEBUI
+    }
+
+    // --- Native screens state ---
+
+    private val _gallery = MutableStateFlow(GalleryUiState())
+    val gallery: StateFlow<GalleryUiState> = _gallery
+
+    private val _queue = MutableStateFlow(QueueUiState())
+    val queue: StateFlow<QueueUiState> = _queue
+
+    private val _dashboard = MutableStateFlow(DashboardUiState())
+    val dashboard: StateFlow<DashboardUiState> = _dashboard
 
     val currentServer: ServerUrl? get() = currentServerUrl()
 
@@ -200,6 +266,237 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
         httpClient.setServerUrl(currentServerUrl())
         _reloadKey.value++
         launchGuarded { connectInAppMonitor() }
+        launchGuarded { loginIfNeeded(profile) }
+        launchGuarded { resetNativeScreenState() }
+    }
+
+    /**
+     * Multiuser servers need a Bearer token for the REST API the native screens use.
+     * If optional credentials were saved for this profile (encrypted), log in once and
+     * keep the token. Single-user servers answer 403 — no login needed.
+     */
+    private suspend fun loginIfNeeded(profile: ServerProfile) {
+        val user = secureStore.getLoginUser(profile.id) ?: return
+        val pass = secureStore.getLoginPassword(profile.id) ?: return
+        if (!secureStore.getToken(profile.id).isNullOrBlank()) return
+        val server = currentServerUrl() ?: return
+        try {
+            val token = invokeApi.login(server, user, pass)
+            secureStore.setToken(profile.id, token)
+        } catch (e: InvokeApiException) {
+            if (e.httpCode == 401) emit(ToastEvent.Res(R.string.error_login_failed))
+            // 403: single-user server (no login required) — stay quiet.
+        } catch (_: Exception) {
+            // Network hiccup — the native screens surface errors on their next load.
+        }
+    }
+
+    /** Drops stale native-screen data so a server switch never shows the old server's gallery. */
+    private suspend fun resetNativeScreenState() {
+        _gallery.value = GalleryUiState()
+        _queue.value = QueueUiState()
+        _dashboard.value = DashboardUiState()
+    }
+
+    /** Certificate failures get the dedicated "certificate not trusted" screen; anything else is a toast. */
+    private fun routeNativeError(e: Exception, fallbackRes: Int? = null) {
+        if (com.invoke.mobile.util.CertIssues.isCertificateFailure(e)) {
+            reportCertificateIssue(e.message)
+        } else {
+            emit(ToastEvent.Text(e.message ?: e.javaClass.simpleName.substringAfterLast('.')))
+        }
+        if (fallbackRes != null) emit(ToastEvent.Res(fallbackRes))
+    }
+
+    // --- Gallery ---
+
+    fun setGalleryFilter(mediaKind: String?, starredOnly: Boolean) {
+        _gallery.value = _gallery.value.copy(mediaKind = mediaKind, starredOnly = starredOnly)
+        loadGalleryPage(reset = true)
+    }
+
+    fun setGallerySearch(query: String) {
+        _gallery.value = _gallery.value.copy(search = query)
+    }
+
+    fun applyGallerySearch() {
+        loadGalleryPage(reset = true)
+    }
+
+    fun loadGalleryPage(reset: Boolean) {
+        val server = currentServerUrl() ?: return
+        val state = _gallery.value
+        if (reset) {
+            _gallery.value = state.copy(loading = true, error = null)
+        } else {
+            if (state.loadingMore || state.loading || !state.hasMore) return
+            _gallery.value = state.copy(loadingMore = true)
+        }
+        launchGuarded {
+            try {
+                val current = _gallery.value
+                val offset = if (reset) 0 else current.items.size
+                val page = invokeApi.galleryItems(
+                    server,
+                    offset = offset,
+                    limit = 50,
+                    mediaKind = current.mediaKind,
+                    starred = if (current.starredOnly) true else null,
+                    search = current.search.takeIf { it.isNotBlank() },
+                )
+                _gallery.value = current.copy(
+                    items = if (reset) page.items else (current.items + page.items).distinctBy { it.name },
+                    total = page.total,
+                    loading = false,
+                    loadingMore = false,
+                    hasMore = page.hasMore,
+                    error = null,
+                )
+            } catch (e: Exception) {
+                _gallery.value = _gallery.value.copy(loading = false, loadingMore = false, error = e.message)
+                routeNativeError(e)
+            }
+        }
+    }
+
+    /** Stars/unstars an image (POST api/v1/images/star|unstar). Videos have no star route. */
+    fun toggleStar(item: GalleryItem) {
+        if (item.isVideo) return
+        val server = currentServerUrl() ?: return
+        launchGuarded {
+            try {
+                invokeApi.setImagesStarred(server, listOf(item.name), !item.starred)
+                _gallery.value = _gallery.value.copy(
+                    items = _gallery.value.items.map {
+                        if (it.name == item.name) it.copy(starred = !item.starred) else it
+                    },
+                )
+                _dashboard.value = _dashboard.value.copy(
+                    recent = _dashboard.value.recent.map {
+                        if (it.name == item.name) it.copy(starred = !item.starred) else it
+                    },
+                )
+                emit(ToastEvent.Res(if (!item.starred) R.string.gallery_starred_toast else R.string.gallery_unstarred_toast))
+            } catch (e: Exception) {
+                routeNativeError(e)
+            }
+        }
+    }
+
+    // --- Queue ---
+
+    fun refreshQueue() {
+        val server = currentServerUrl() ?: return
+        if (_queue.value.loading) return
+        _queue.value = _queue.value.copy(loading = _queue.value.items.isEmpty(), error = null)
+        launchGuarded {
+            try {
+                val status = invokeApi.queueStatus(server)
+                val items = invokeApi.queueItems(server)
+                _queue.value = _queue.value.copy(status = status, items = items, loading = false, error = null)
+            } catch (e: Exception) {
+                _queue.value = _queue.value.copy(loading = false, error = e.message ?: e.javaClass.simpleName)
+                routeNativeError(e)
+            }
+        }
+    }
+
+    fun cancelQueueItem(itemId: Long) {
+        val server = currentServerUrl() ?: return
+        launchGuarded {
+            try {
+                invokeApi.cancelQueueItem(server, itemId)
+                emit(ToastEvent.Res(R.string.queue_item_canceled_toast))
+            } catch (e: Exception) {
+                routeNativeError(e)
+            }
+            refreshQueue()
+        }
+    }
+
+    fun clearQueue() {
+        val server = currentServerUrl() ?: return
+        launchGuarded {
+            try {
+                invokeApi.clearQueue(server)
+                emit(ToastEvent.Res(R.string.queue_cleared_toast))
+            } catch (e: Exception) {
+                routeNativeError(e)
+            }
+            refreshQueue()
+        }
+    }
+
+    fun setQueueProcessorPaused(paused: Boolean) {
+        val server = currentServerUrl() ?: return
+        launchGuarded {
+            try {
+                if (paused) invokeApi.pauseQueueProcessor(server) else invokeApi.resumeQueueProcessor(server)
+            } catch (e: Exception) {
+                routeNativeError(e)
+            }
+            refreshQueue()
+            refreshDashboard()
+        }
+    }
+
+    // --- Dashboard ---
+
+    fun refreshDashboard() {
+        val server = currentServerUrl() ?: return
+        if (_dashboard.value.loading) return
+        _dashboard.value = _dashboard.value.copy(loading = true, error = null)
+        launchGuarded {
+            try {
+                val status = invokeApi.queueStatus(server)
+                val recent = invokeApi.galleryItems(server, offset = 0, limit = 12).items
+                val models = try {
+                    invokeApi.models(server)
+                } catch (_: Exception) {
+                    // The models list is a dashboard nicety; queue/gallery errors still surface.
+                    emptyList()
+                }
+                _dashboard.value = DashboardUiState(
+                    status = status,
+                    recent = recent,
+                    models = models,
+                    loading = false,
+                    error = null,
+                )
+            } catch (e: Exception) {
+                _dashboard.value = _dashboard.value.copy(loading = false, error = e.message ?: e.javaClass.simpleName)
+                routeNativeError(e)
+            }
+        }
+    }
+
+    // --- Viewer actions ---
+
+    /** Cookie + Bearer headers so the platform MediaPlayer can play authenticated videos. */
+    fun mediaHeaders(url: String): Map<String, String> {
+        val map = mutableMapOf<String, String>()
+        val cookie = android.webkit.CookieManager.getInstance().getCookie(url)
+        if (!cookie.isNullOrBlank()) map["Cookie"] = cookie
+        val token = activeProfile.value?.let { secureStore.getToken(it.id) }
+        if (!token.isNullOrBlank()) map["Authorization"] = "Bearer $token"
+        return map
+    }
+
+    /** Downloads media to Pictures/Invoke or Movies/Invoke, then opens the system share sheet. */
+    fun downloadAndShare(url: String) {
+        val server = currentServerUrl() ?: return
+        val kind = UrlUtils.guessMediaKind(url, null)
+        launchGuarded {
+            when (val outcome = mediaRepository.download(server, url, kind, null)) {
+                is com.invoke.mobile.data.SaveOutcome.Saved -> {
+                    markSaved(outcome)
+                    emit(ToastEvent.Res(R.string.download_saved, listOf(outcome.displayName)))
+                    mediaRepository.share(getApplication(), outcome.shareableUri, outcome.kind)
+                }
+                is com.invoke.mobile.data.SaveOutcome.Failure ->
+                    emit(ToastEvent.Res(R.string.download_failed, listOf(url, outcome.detail)))
+            }
+        }
     }
 
     private suspend fun connectInAppMonitor() {
@@ -266,7 +563,13 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- Profiles ---
 
-    fun addProfile(name: String, rawUrl: String, isTailscale: Boolean) {
+    fun addProfile(
+        name: String,
+        rawUrl: String,
+        isTailscale: Boolean,
+        loginUsername: String? = null,
+        loginPassword: String? = null,
+    ) {
         launchGuarded {
             val validated = UrlUtils.validate(rawUrl, R.string.error_invalid_url)
             when (validated) {
@@ -274,6 +577,9 @@ class InvokeViewModel(app: Application) : AndroidViewModel(app) {
                 is UrlValidation.Valid -> {
                     val profile = ServerProfile.new(name.ifBlank { validated.value.displayHost }, rawUrl, isTailscale)
                     secureStore.addOrUpdate(profile)
+                    if (!loginUsername.isNullOrBlank() && !loginPassword.isNullOrBlank()) {
+                        secureStore.setLogin(profile.id, loginUsername, loginPassword)
+                    }
                     _profiles.value = secureStore.profiles
                     _connection.value = ConnectionUi.Testing
                     // The profile is activated only after the probe succeeds, so a broken or

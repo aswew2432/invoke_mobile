@@ -56,12 +56,12 @@ class InvokeApi(private val client: OkHttpClient) {
     }
 
     suspend fun queueItems(server: ServerUrl): List<QueueItem> = withContext(Dispatchers.IO) {
-        val body = httpGetBody(server, server.apiUrl("api/v1/queue/default/list_all").toHttpUrl()!!)
+        val body = execute(server.apiUrl("api/v1/queue/default/list_all").toHttpUrl()!!)
         InvokeApiParsing.parseQueueItems(body)
     }
 
     suspend fun queueStatus(server: ServerUrl): QueueStatus = withContext(Dispatchers.IO) {
-        val body = httpGetBody(server, server.apiUrl("api/v1/queue/default/status").toHttpUrl()!!)
+        val body = execute(server.apiUrl("api/v1/queue/default/status").toHttpUrl()!!)
         InvokeApiParsing.parseQueueStatus(body)
     }
 
@@ -87,9 +87,24 @@ class InvokeApi(private val client: OkHttpClient) {
     }
 
     suspend fun models(server: ServerUrl): List<ModelInfo> = withContext(Dispatchers.IO) {
-        val body = httpGetBody(server, server.apiUrl("api/v2/models/").toHttpUrl()!!)
+        val body = execute(server.apiUrl("api/v2/models/").toHttpUrl()!!)
         InvokeApiParsing.parseModels(body)
     }
+
+    /** Stars/unstars images (POST api/v1/images/star or /unstar with {"image_names": [...]}). */
+    suspend fun setImagesStarred(server: ServerUrl, imageNames: List<String>, starred: Boolean) =
+        withContext(Dispatchers.IO) {
+            val path = if (starred) "api/v1/images/star" else "api/v1/images/unstar"
+            val payload = JSONObject().put("image_names", JSONArray(imageNames))
+            val request = Request.Builder()
+                .url(server.apiUrl(path))
+                .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw InvokeApiException("HTTP ${response.code}", response.code)
+            }
+            Unit
+        }
 
     /**
      * Logs a multiuser server user in and returns the JWT access token.

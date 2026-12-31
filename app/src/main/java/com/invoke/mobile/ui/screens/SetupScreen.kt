@@ -42,7 +42,7 @@ fun SetupScreen(
     testing: Boolean,
     testResult: ConnectionUi,
     autoSwitch: Boolean,
-    onAddProfile: (name: String, url: String, isTailscale: Boolean) -> Unit,
+    onAddProfile: (name: String, url: String, isTailscale: Boolean, loginUsername: String?, loginPassword: String?) -> Unit,
     onSetActive: (String) -> Unit,
     onDelete: (String) -> Unit,
     onTestAll: () -> Unit,
@@ -52,6 +52,8 @@ fun SetupScreen(
     var name by remember { mutableStateOf("") }
     var url by remember { mutableStateOf("") }
     var isTailscale by remember { mutableStateOf(false) }
+    var loginUsername by remember { mutableStateOf("") }
+    var loginPassword by remember { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -150,6 +152,24 @@ fun SetupScreen(
             Spacer(Modifier.width(12.dp))
         }
 
+        Text(stringResource(R.string.setup_login_section), style = MaterialTheme.typography.titleSmall)
+        Text(stringResource(R.string.setup_login_helper), style = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(
+            value = loginUsername,
+            onValueChange = { loginUsername = it },
+            label = { Text(stringResource(R.string.setup_username)) },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(
+            value = loginPassword,
+            onValueChange = { loginPassword = it },
+            label = { Text(stringResource(R.string.setup_password)) },
+            singleLine = true,
+            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth(),
+        )
+
         if (testing) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 CircularProgressIndicator(modifier = Modifier.height(18.dp).width(18.dp))
@@ -178,9 +198,11 @@ fun SetupScreen(
 
         Button(
             onClick = {
-                onAddProfile(name, url, isTailscale)
+                onAddProfile(name, url, isTailscale, loginUsername.takeIf { it.isNotBlank() }, loginPassword.takeIf { it.isNotBlank() })
                 name = ""
                 url = ""
+                loginUsername = ""
+                loginPassword = ""
             },
             enabled = url.isNotBlank(),
         ) {

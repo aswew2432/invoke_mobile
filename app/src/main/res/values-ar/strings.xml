@@ -161,4 +161,67 @@
     <string name="common_done">تم</string>
     <string name="common_test_result_ok">InvokeAI 7 متاح</string>
     <string name="common_test_result_fail">غير متاح</string>
+
+    <!-- App shell tabs -->
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_webui">واجهة Invoke</string>
+
+    <!-- Dashboard -->
+    <string name="home_status_online">متصل</string>
+    <string name="home_status_offline">غير متصل</string>
+    <string name="home_no_server">لا يوجد خادم محدد</string>
+    <string name="home_queue_card_title">قائمة التوليد</string>
+    <string name="home_quick_actions">إجراءات سريعة</string>
+    <string name="home_recent">أحدث المخرجات</string>
+    <string name="home_recent_empty">لا يوجد شيء بعد. افتح واجهة Invoke وأنشئ شيئًا.</string>
+    <string name="home_models">النماذج</string>
+    <string name="home_models_empty">لا توجد نماذج مدرجة (أو يحتاج هذا الخادم إلى تسجيل دخول — أضفه من نموذج الخادم).</string>
+    <string name="home_models_count">%1$s نموذجًا مثبتًا</string>
+
+    <!-- Gallery -->
+    <string name="gallery_refresh">تحديث</string>
+    <string name="gallery_filter_all">الكل</string>
+    <string name="gallery_filter_images">الصور</string>
+    <string name="gallery_filter_videos">الفيديوهات</string>
+    <string name="gallery_filter_starred">المفضلة</string>
+    <string name="gallery_search_hint">البحث في المعرض…</string>
+    <string name="gallery_empty">لا توجد صور بعد — أنشئ شيئًا في واجهة Invoke.</string>
+    <string name="gallery_error">فشل التحميل: %1$s</string>
+    <string name="gallery_starred_toast">أُضيف إلى المفضلة</string>
+    <string name="gallery_unstarred_toast">أُزيل من المفضلة</string>
+
+    <!-- Viewer -->
+    <string name="viewer_save">حفظ</string>
+    <string name="viewer_share">مشاركة</string>
+    <string name="viewer_star">تفضيل</string>
+    <string name="viewer_close">إغلاق</string>
+    <string name="viewer_video_error">تعذر تشغيل هذا الفيديو.</string>
+
+    <!-- Queue -->
+    <string name="queue_refresh">تحديث القائمة</string>
+    <string name="queue_status_pending">في الانتظار</string>
+    <string name="queue_status_in_progress">قيد التوليد</string>
+    <string name="queue_status_completed">مكتملة</string>
+    <string name="queue_status_failed">فاشلة</string>
+    <string name="queue_status_canceled">ملغاة</string>
+    <string name="queue_processor_paused">القائمة متوقفة مؤقتًا</string>
+    <string name="queue_pause">إيقاف القائمة مؤقتًا</string>
+    <string name="queue_resume">استئناف القائمة</string>
+    <string name="queue_clear">تفريغ القائمة</string>
+    <string name="queue_clear_confirm_title">تفريغ القائمة؟</string>
+    <string name="queue_clear_confirm_text">ستتم إزالة جميع العناصر المنتظرة، وسيتم إيقاف العنصر قيد التوليد حاليًا.</string>
+    <string name="queue_clear_ok">تفريغ</string>
+    <string name="queue_cancel">إلغاء</string>
+    <string name="queue_empty">القائمة فارغة.</string>
+    <string name="queue_item_label">العنصر #%1$s</string>
+    <string name="queue_batch_label">الدفعة %1$s</string>
+    <string name="queue_item_canceled_toast">أُلغيت المهمة</string>
+    <string name="queue_cleared_toast">تم تفريغ القائمة</string>
+
+    <!-- Optional multiuser login -->
+    <string name="setup_login_section">تسجيل الدخول (اختياري)</string>
+    <string name="setup_login_helper">مطلوب فقط إذا كان خادمك يتطلب تسجيل الدخول (وضع متعدد المستخدمين). يُحفظ مشفرًا على هذا الجهاز.</string>
+    <string name="setup_username">اسم المستخدم أو البريد الإلكتروني</string>
+    <string name="setup_password">كلمة المرور</string>
+    <string name="error_login_failed">فشل تسجيل الدخول — تحقق من اسم المستخدم وكلمة المرور</string>
 </resources>
