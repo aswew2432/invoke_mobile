@@ -74,7 +74,7 @@ private fun addLoraSelectors(g: GraphBuilder, loras: List<Pair<LoraPick, JSONObj
 }
 
 /** addLoraCollectionLoader (SD family): wires unet/clip/clip2 sources through the loader. */
-private fun addSdLoraCollectionLoader(
+internal fun addSdLoraCollectionLoader(
     g: GraphBuilder, loras: List<Pair<LoraPick, JSONObject>>, base: String,
     unet: NodeRef, clip: NodeRef, clip2: NodeRef?,
 ): NodeRef {
@@ -87,7 +87,7 @@ private fun addSdLoraCollectionLoader(
 }
 
 /** addTransformerLoraCollectionLoader: model loader feeds each listed field into the loader. */
-private fun addTransformerLoraCollectionLoader(
+internal fun addTransformerLoraCollectionLoader(
     g: GraphBuilder, loras: List<Pair<LoraPick, JSONObject>>, loaderType: String,
     modelLoader: NodeRef, fields: List<String>,
 ): NodeRef {
@@ -97,7 +97,7 @@ private fun addTransformerLoraCollectionLoader(
 }
 
 /** addWanLoraLoaders (graph.ts:340-390): plain collection, or chained per-expert wan_lora_loader nodes. */
-private fun addWanLoraLoaders(
+internal fun addWanLoraLoaders(
     g: GraphBuilder, loras: List<Pair<LoraPick, JSONObject>>, modelLoader: NodeRef,
 ): NodeRef {
     if (loras.all { (p, _) -> p.target == null && p.lowNoiseWeight == null }) {
@@ -127,7 +127,7 @@ private fun addWanLoraLoaders(
 }
 
 /** addPromptAndSeedNodes (graph.ts:427): the three fixed-id primitive nodes every family gets. */
-private fun addPromptAndSeedNodes(g: GraphBuilder): Triple<NodeRef, NodeRef, NodeRef> {
+internal fun addPromptAndSeedNodes(g: GraphBuilder): Triple<NodeRef, NodeRef, NodeRef> {
     val positivePrompt = g.node("positive_prompt", "string", fixedId = "positive_prompt")
     val negativePrompt = g.node("negative_prompt", "string", fixedId = "negative_prompt")
     val seed = g.node("seed", "integer", fixedId = "seed")
@@ -135,14 +135,14 @@ private fun addPromptAndSeedNodes(g: GraphBuilder): Triple<NodeRef, NodeRef, Nod
 }
 
 /** addImageOutputNode (graph.ts:433). */
-private fun addImageOutputNode(g: GraphBuilder, type: String, outputIsIntermediate: Boolean): NodeRef =
+internal fun addImageOutputNode(g: GraphBuilder, type: String, outputIsIntermediate: Boolean): NodeRef =
     g.node("canvas_output", type, fixedId = "canvas_output") {
         put("is_intermediate", outputIsIntermediate)
         put("use_cache", false)
     }
 
 /** addVaeDecode (graph.ts:459): the output VAE decode node plus vae/latents edges. */
-private fun addVaeDecode(
+internal fun addVaeDecode(
     g: GraphBuilder, denoise: NodeRef, vaeSource: NodeRef?, vaeField: String, l2iType: String,
     outputIsIntermediate: Boolean, l2iProps: JSONObject.() -> Unit = {},
 ): NodeRef =
@@ -275,7 +275,7 @@ private fun loadedLoras(g: GraphBuilder): JSONArray {
 }
 
 /** addMetadata (graphBuilder.ts:344-381): the core_metadata node and its four edges. */
-private fun addMetadata(
+internal fun addMetadata(
     g: GraphBuilder, output: NodeRef, ctx: GraphContext, generationMode: String?,
     extras: JSONObject = JSONObject(), removeKeys: List<String> = emptyList(),
 ): NodeRef {
@@ -325,7 +325,7 @@ private fun addMetadata(
 }
 
 /** addReferenceImageMetadata (graph.ts:110): ref_images list on metadata, even when empty. */
-private fun addReferenceImageMetadata(g: GraphBuilder, ctx: GraphContext) {
+internal fun addReferenceImageMetadata(g: GraphBuilder, ctx: GraphContext) {
     val metadata = g.findNodeByType("core_metadata") ?: return
     val id = metadata.optString("id")
     val arr = JSONArray()
@@ -346,7 +346,7 @@ private fun addReferenceImageMetadata(g: GraphBuilder, ctx: GraphContext) {
 }
 
 /** replaceCanvasOutput + addOutputPostprocessors (graphBuilder.ts:74-122). */
-private fun addOutputPostprocessors(g: GraphBuilder, ctx: GraphContext, outputIsIntermediate: Boolean) {
+internal fun addOutputPostprocessors(g: GraphBuilder, ctx: GraphContext, outputIsIntermediate: Boolean) {
     val filters = mutableListOf<String>()
     if (ctx.s.nsfwChecker) filters.add("img_nsfw")
     if (ctx.s.watermark) filters.add("img_watermark")
@@ -381,14 +381,14 @@ private fun addOutputPostprocessors(g: GraphBuilder, ctx: GraphContext, outputIs
 }
 
 /** toImageField (graph.ts:67). */
-private fun imageRef(imageName: String): JSONObject = imageField(imageName)
+internal fun imageRef(imageName: String): JSONObject = imageField(imageName)
 
 // ---------------------------------------------------------------------------
 // Reference-image helpers (graph.ts:120-264)
 // ---------------------------------------------------------------------------
 
 /** addIPAdapterReferenceImages: per-adapter node + collect → denoise.ip_adapter. */
-private fun addIPAdapterReferenceImages(g: GraphBuilder, ctx: GraphContext, denoise: NodeRef, base: String): NodeRef? {
+internal fun addIPAdapterReferenceImages(g: GraphBuilder, ctx: GraphContext, denoise: NodeRef, base: String): NodeRef? {
     val refs = ctx.s.refImages.filter {
         it.kind == "ip_adapter" && it.imageName.isNotBlank() && it.modelKey != null
     }
@@ -430,7 +430,7 @@ private val FLUX_REDUX_INFLUENCE = mapOf(
 )
 
 /** addFluxReduxReferenceImages: redux node per image → collect → denoise.redux_conditioning. */
-private fun addFluxReduxReferenceImages(g: GraphBuilder, ctx: GraphContext, denoise: NodeRef, base: String): NodeRef? {
+internal fun addFluxReduxReferenceImages(g: GraphBuilder, ctx: GraphContext, denoise: NodeRef, base: String): NodeRef? {
     val refs = ctx.s.refImages.filter { it.kind == "flux_redux" && it.imageName.isNotBlank() && it.modelKey != null }
     if (refs.isEmpty()) return null
     val collector = g.node("flux_redux_collector", "collect")
@@ -450,7 +450,7 @@ private fun addFluxReduxReferenceImages(g: GraphBuilder, ctx: GraphContext, deno
 }
 
 /** addFluxKontextReferenceImages: chained collects of kontext nodes → denoise.kontext_conditioning. */
-private fun addFluxKontextReferenceImages(
+internal fun addFluxKontextReferenceImages(
     g: GraphBuilder, ctx: GraphContext, denoise: NodeRef, kind: String,
 ): NodeRef? {
     val refs = ctx.s.refImages.filter { it.kind == kind && it.imageName.isNotBlank() }
