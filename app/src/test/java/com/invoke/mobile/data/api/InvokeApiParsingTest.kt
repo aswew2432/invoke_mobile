@@ -72,7 +72,8 @@ class InvokeApiParsingTest {
 
         assertEquals(3, page.total)
         assertEquals(2, page.items.size)
-        assertFalse(page.hasMore)
+        // 2 of 3 items loaded — the server has more.
+        assertTrue(page.hasMore)
 
         val image = page.items[0]
         assertFalse(image.isVideo)
