@@ -696,9 +696,9 @@ class GenerationGraphTest {
         val g = compileGenerateGraph(ctx(model("flux"), vae = vae("flux"), components = mapOf("t5EncoderModel" to t5, "clipEmbedModel" to clip), settings = pid, pidDecoder = decoder, gemma2 = gemma))
         assertEquals("flux_pid_decode", node(g, "canvas_output")!!.optString("type"))
         assertEquals(4, node(g, "canvas_output")!!.optInt("num_inference_steps"))
-        val noise = node(g, "noise")!!
-        assertEquals(256, noise.optInt("width")) // native PiD denoises at 1/4, floored to the 16 grid
-        assertEquals(256, noise.optInt("height"))
+        val denoise = node(g, "denoise_latents")!!
+        assertEquals(256, denoise.optInt("width")) // native PiD denoises at 1/4, floored to the 16 grid
+        assertEquals(256, denoise.optInt("height"))
         assertTrue(destNodes(g, "canvas_output", "latents").isEmpty())
         assertNotNull(nodesByType(g, "pid_decoder_loader").single())
         assertNotNull(nodesByType(g, "gemma2_encoder_loader").single())
