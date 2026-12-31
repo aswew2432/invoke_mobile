@@ -115,7 +115,7 @@ class GenerationController(
         val current = _state.value
         val base = model.base ?: return
         val caps = capsFor(base)
-        // Fresh family: start from the backend's MainModelDefaultSettings (defs/*.py).
+        // Fresh family: start from the backend's MainModelDefaultSettings (defs folder).
         val saved = store.loadFamily(base) ?: GenSettings(
             width = caps.defaults.width,
             height = caps.defaults.height,
@@ -166,7 +166,7 @@ class GenerationController(
 
     /** Resolves VAE / component / LoRA / refiner / adapter candidates for the selected model. */
     private fun resolveCandidates(model: ModelInfo) {
-        val base = model.base
+        val base = model.base ?: return
         val models = _state.value.models
         if (model.type == "external_image_generator") {
             _state.value = _state.value.copy(candidates = ComponentCandidates())
@@ -317,11 +317,15 @@ class GenerationController(
                 "flux_redux" -> current.candidates.fluxRedux
                 else -> emptyList()
             }
-            pool.firstOrNull { it.key == modelKey }?.let { componentRecords["__ip_adapter_${it.key}"] = it.raw }
+            pool.firstOrNull { it.key == modelKey }?.let { m ->
+                m.raw?.let { rec -> componentRecords["__ip_adapter_${m.key}"] = rec }
+            }
         }
         val loraRecords = HashMap<String, JSONObject>()
         for (pick in s.loras) {
-            current.candidates.loras.firstOrNull { it.key == pick.key }?.let { loraRecords[it.key!!] = it.raw!! }
+            current.candidates.loras.firstOrNull { it.key == pick.key }?.let { m ->
+                m.key?.let { k -> m.raw?.let { rec -> loraRecords[k] = rec } }
+            }
         }
         val refinerRecord = s.refiner?.let { r -> current.candidates.refiners.firstOrNull { it.key == r.modelKey }?.raw }
         return GraphContext(

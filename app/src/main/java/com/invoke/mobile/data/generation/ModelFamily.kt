@@ -229,7 +229,7 @@ fun parseCapabilities(body: String): List<FamilyCaps> {
     return out
 }
 
-/** Offline fallbacks derived from the v7.0.2 def files (defs/*.py MainModelDefaultSettings + FeaturesFacet). */
+/** Offline fallbacks derived from the v7.0.2 def files (defs folder MainModelDefaultSettings + FeaturesFacet). */
 fun fallbackCapsFor(base: String): FamilyCaps = when (base) {
     "sd-1" -> FamilyCaps(base, 8, 4096, 512, "CFG", 1.0, null, "standard", true, true, "always", 5, 12,
         true, true, true, true, FamilyDefaults("euler_a", 30, 7.0, 512, 512))
