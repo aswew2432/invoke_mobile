@@ -32,14 +32,6 @@
     <string name="cert_retry">Retry</string>
     <string name="cert_change_server">Change server</string>
 
-    <!-- Certificate failures -->
-    <string name="cert_title">Certificate not trusted</string>
-    <string name="cert_body">The app cannot verify %1$s. Its TLS certificate is not issued by an authority your phone trusts — typical for a Caddy or self-signed root CA that is not installed on this device. The app never bypasses certificate errors.</string>
-    <string name="cert_details">Details: %1$s</string>
-    <string name="cert_hint">To trust your server: install its root CA on this phone (Settings → Security → Install a certificate → CA certificate), then retry.</string>
-    <string name="cert_retry">Retry</string>
-    <string name="cert_change_server">Change server</string>
-
     <!-- Errors -->
     <string name="error_empty_url">Enter a server address first.</string>
     <string name="error_invalid_url">That does not look like a valid address.</string>
