@@ -1,3 +1,5 @@
+import java.io.File
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -23,9 +25,9 @@ android {
 
     signingConfigs {
         create("release") {
-            val storeFile = System.getenv("RELEASE_STORE_FILE")
-            if (storeFile != null) {
-                this.storeFile = java.io.File(storeFile)
+            val envStorePath = System.getenv("RELEASE_STORE_FILE")
+            if (envStorePath != null) {
+                storeFile = File(envStorePath)
                 storePassword = System.getenv("RELEASE_STORE_PASSWORD")
                 keyAlias = System.getenv("RELEASE_KEY_ALIAS")
                 keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
