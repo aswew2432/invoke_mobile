@@ -49,6 +49,13 @@ jobs:
           'grep' -E 'FAILED' /tmp/gradle_tests.log 2>/dev/null | 'head' -n 20 | sed 's/%/%%/g' | while IFS= read -r line; do
             echo "::error title=test-failed::$line"
           done
+          # Assertion details live in the JUnit XML results; surface each one as an annotation.
+          'grep' -hoE 'message="[^"]*"' /home/runner/work/invoke_mobile/invoke_mobile/app/build/test-results/testDebugUnitTest/*.xml 2>/dev/null | 'head' -n 30 | sed 's/%/%%/g' | while IFS= read -r line; do
+            echo "::error title=assert::$line"
+          done
+          'grep' -hE 'AssertionError|Exception|expected:|at com.invoke' /home/runner/work/invoke_mobile/invoke_mobile/app/build/reports/tests/testDebugUnitTest/classes/*.html 2>/dev/null | 'head' -n 30 | sed 's/%/%%/g' | while IFS= read -r line; do
+            echo "::error title=test-detail::$line"
+          done
           'grep' -hE 'Error:|error: |Lint found' /tmp/gradle_lint.log 2>/dev/null | 'head' -n 20 | sed 's/%/%%/g' | while IFS= read -r line; do
             echo "::error title=lint-err::$line"
           done

@@ -47,6 +47,10 @@ class GenerationGraphTest {
             cfgScale = caps.defaults.cfgScale,
             scheduler = caps.defaults.scheduler,
         )
+        // The UI enables each LoRA with a pick; mirror that when the test provides records.
+        for ((key, _) in loras) {
+            if (s.loras.none { it.key == key }) s.loras.add(LoraPick(key = key, weight = 0.8))
+        }
         return GraphContext(
             s = s,
             model = model,
@@ -588,9 +592,9 @@ class GenerationGraphTest {
         assertEquals("seed", seedDatum.optString("node_path"))
         val seeds = seedDatum.optJSONArray("items")!!
         assertEquals(3, seeds.length())
-        assertEquals(100, seeds.optLong(0))
-        assertEquals(101, seeds.optLong(1))
-        assertEquals(102, seeds.optLong(2))
+        assertEquals(100L, seeds.optLong(0))
+        assertEquals(101L, seeds.optLong(1))
+        assertEquals(102L, seeds.optLong(2))
         val posDatum = inner.optJSONObject(1)!!
         assertEquals("positive_prompt", posDatum.optString("node_path"))
         assertEquals(3, posDatum.optJSONArray("items")!!.length())
@@ -601,7 +605,7 @@ class GenerationGraphTest {
         val seeds2 = data2.optJSONArray(0)!!.optJSONObject(0)!!.optJSONArray("items")!!
         assertEquals(Submission.SEED_MAX - 1, seeds2.optLong(0))
         assertEquals(Submission.SEED_MAX, seeds2.optLong(1))
-        assertEquals(0, seeds2.optLong(2))
+        assertEquals(0L, seeds2.optLong(2))
     }
 
     @Test
@@ -611,7 +615,7 @@ class GenerationGraphTest {
         assertEquals(4, runs)
         val seeds = data.optJSONArray(0)!!.optJSONObject(0)!!.optJSONArray("items")!!
         assertEquals(1, seeds.length())
-        assertEquals(42, seeds.optLong(0))
+        assertEquals(42L, seeds.optLong(0))
     }
 
     @Test
@@ -679,7 +683,7 @@ class GenerationGraphTest {
         val (w2, h2) = minimaxCanvasSize(2048, 2048, 32, 6272)
         assertEquals(2048, w2); assertEquals(2048, h2)
         val (w3, h3) = minimaxCanvasSize(512, 512, 32, 6272)
-        assertEquals(4096, w3); assertEquals(4096, h3) // scale = sqrt(4194304 / 262144) = 4
+        assertEquals(2048, w3); assertEquals(2048, h3) // scale = sqrt(4194304 / 262144) = 4
     }
 
     // ------------------------------------------------------------------ Settings persistence
