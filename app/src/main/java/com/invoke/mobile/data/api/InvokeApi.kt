@@ -38,18 +38,22 @@ class InvokeApi(private val client: OkHttpClient) {
         mediaKind: String? = null,
         starred: Boolean? = null,
         search: String? = null,
+        orderDir: String = "DESC",
+        boardId: String? = null,
     ): GalleryPage = withContext(Dispatchers.IO) {
         val base = server.apiUrl("api/v1/gallery/items/").toHttpUrlOrNull()
             ?: throw InvokeApiException("Invalid server URL")
         val url = base.newBuilder()
             .addQueryParameter("offset", offset.toString())
             .addQueryParameter("limit", limit.toString())
-            .addQueryParameter("order_dir", "DESCENDING")
+            // The server's SQLiteDirection enum only accepts ASC / DESC (anything else is a 422).
+            .addQueryParameter("order_dir", orderDir)
             .addQueryParameter("starred_first", "true")
             .apply {
                 if (!mediaKind.isNullOrBlank()) addQueryParameter("media_kind", mediaKind)
                 if (starred != null) addQueryParameter("starred", starred.toString())
                 if (!search.isNullOrBlank()) addQueryParameter("search_term", search)
+                if (!boardId.isNullOrBlank()) addQueryParameter("board_id", boardId)
             }
             .build()
         val body = execute(url)
@@ -92,19 +96,105 @@ class InvokeApi(private val client: OkHttpClient) {
         InvokeApiParsing.parseModels(body)
     }
 
-    /** Stars/unstars images (POST api/v1/images/star or /unstar with {"image_names": [...]}). */
-    suspend fun setImagesStarred(server: ServerUrl, imageNames: List<String>, starred: Boolean) =
+    /** Lists every board (GET api/v1/boards/?all=true → bare list[BoardDTO]). */
+    suspend fun boards(server: ServerUrl): List<BoardInfo> = withContext(Dispatchers.IO) {
+        val base = server.apiUrl("api/v1/boards/").toHttpUrlOrNull()
+            ?: throw InvokeApiException("Invalid server URL")
+        val body = execute(base.newBuilder().addQueryParameter("all", "true").build())
+        InvokeApiParsing.parseBoards(body)
+    }
+
+    /** Creates a board (POST api/v1/boards/ with board_name as a query parameter, per the 7.0.2 route). */
+    suspend fun createBoard(server: ServerUrl, name: String): BoardInfo = withContext(Dispatchers.IO) {
+        val base = server.apiUrl("api/v1/boards/").toHttpUrlOrNull()
+            ?: throw InvokeApiException("Invalid server URL")
+        val url = base.newBuilder().addQueryParameter("board_name", name).build()
+        val request = Request.Builder().url(url).post("{}".toRequestBody("application/json; charset=utf-8".toMediaType())).build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw InvokeApiException("HTTP ${response.code}", response.code)
+            InvokeApiParsing.parseBoard(response.body?.string() ?: "{}")
+        }
+    }
+
+    /** Renames a board (PATCH api/v1/boards/{id} with {"board_name": ...}). */
+    suspend fun renameBoard(server: ServerUrl, boardId: String, name: String) = withContext(Dispatchers.IO) {
+        val payload = JSONObject().put("board_name", name)
+        val request = Request.Builder()
+            .url(server.apiUrl("api/v1/boards/$boardId"))
+            .patch(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw InvokeApiException("HTTP ${response.code}", response.code)
+        }
+        Unit
+    }
+
+    /** Moves images into a board (POST api/v1/board_images/batch {"board_id", "image_names"}). */
+    suspend fun moveImagesToBoard(server: ServerUrl, boardId: String, imageNames: List<String>) =
         withContext(Dispatchers.IO) {
-            val path = if (starred) "api/v1/images/star" else "api/v1/images/unstar"
+            val payload = JSONObject().put("board_id", boardId).put("image_names", JSONArray(imageNames))
+            postJson(server, "api/v1/board_images/batch", payload)
+        }
+
+    /** Removes images from their board (POST api/v1/board_images/batch/delete {"image_names"}). */
+    suspend fun removeImagesFromBoards(server: ServerUrl, imageNames: List<String>) =
+        withContext(Dispatchers.IO) {
             val payload = JSONObject().put("image_names", JSONArray(imageNames))
-            val request = Request.Builder()
-                .url(server.apiUrl(path))
-                .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
-                .build()
-            client.newCall(request).execute().use { response ->
-                if (!response.isSuccessful) throw InvokeApiException("HTTP ${response.code}", response.code)
+            postJson(server, "api/v1/board_images/batch/delete", payload)
+        }
+
+    /** Batch-deletes images (POST api/v1/images/delete) and videos (POST api/v1/videos/delete). */
+    suspend fun deleteMedia(server: ServerUrl, imageNames: List<String>, videoNames: List<String>) =
+        withContext(Dispatchers.IO) {
+            if (imageNames.isNotEmpty()) {
+                postJson(server, "api/v1/images/delete", JSONObject().put("image_names", JSONArray(imageNames)))
             }
-            Unit
+            if (videoNames.isNotEmpty()) {
+                postJson(server, "api/v1/videos/delete", JSONObject().put("video_names", JSONArray(videoNames)))
+            }
+        }
+
+    /** Raw generation metadata (GET api/v1/images/i/{name}/metadata → a dict; 404 = none stored). */
+    suspend fun imageMetadata(server: ServerUrl, imageName: String): JSONObject? = withContext(Dispatchers.IO) {
+        try {
+            val body = execute(server.apiUrl("api/v1/images/i/$imageName/metadata").toHttpUrl()!!)
+            runCatching { JSONObject(body) }.getOrNull()
+        } catch (e: InvokeApiException) {
+            if (e.httpCode == 404) null else throw e
+        }
+    }
+
+    /** The workflow used to generate the image; returns its display name or null (GET .../workflow). */
+    suspend fun imageWorkflowName(server: ServerUrl, imageName: String): String? = withContext(Dispatchers.IO) {
+        try {
+            val body = execute(server.apiUrl("api/v1/images/i/$imageName/workflow").toHttpUrl()!!)
+            InvokeApiParsing.parseWorkflowName(body)
+        } catch (e: InvokeApiException) {
+            if (e.httpCode == 404) null else throw e
+        }
+    }
+
+    private fun postJson(server: ServerUrl, path: String, payload: JSONObject) {
+        val request = Request.Builder()
+            .url(server.apiUrl(path))
+            .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+            .build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw InvokeApiException("HTTP ${response.code}", response.code)
+        }
+    }
+
+    /** Stars/unstars images (POST api/v1/images/star|unstar) and videos (POST api/v1/videos/star|unstar). */
+    suspend fun setMediaStarred(server: ServerUrl, imageNames: List<String>, videoNames: List<String>, starred: Boolean) =
+        withContext(Dispatchers.IO) {
+            if (imageNames.isNotEmpty()) {
+                val path = if (starred) "api/v1/images/star" else "api/v1/images/unstar"
+                postJson(server, path, JSONObject().put("image_names", JSONArray(imageNames)))
+            }
+            if (videoNames.isNotEmpty()) {
+                val path = if (starred) "api/v1/videos/star" else "api/v1/videos/unstar"
+                postJson(server, path, JSONObject().put("video_names", JSONArray(videoNames)))
+            }
         }
 
     /**
@@ -196,6 +286,13 @@ data class ModelInfo(
     val base: String?,
     val type: String?,
     val format: String?,
+)
+
+data class BoardInfo(
+    val boardId: String,
+    val name: String,
+    val imageCount: Int,
+    val videoCount: Int,
 )
 
 /**
@@ -297,5 +394,80 @@ object InvokeApiParsing {
             )
         }
         return models
+    }
+
+    /** GET api/v1/boards/?all=true returns a bare JSON array of BoardDTO objects. */
+    fun parseBoards(body: String): List<BoardInfo> {
+        val array = if (body.trimStart().startsWith("[")) JSONArray(body) else JSONObject(body).optJSONArray("items") ?: JSONArray()
+        val boards = mutableListOf<BoardInfo>()
+        for (i in 0 until array.length()) {
+            val o = array.optJSONObject(i) ?: continue
+            val id = o.optString("board_id", "").ifBlank { continue }
+            boards.add(
+                BoardInfo(
+                    boardId = id,
+                    name = o.optString("board_name", id),
+                    imageCount = o.optInt("image_count", 0),
+                    videoCount = o.optInt("video_count", 0),
+                )
+            )
+        }
+        return boards
+    }
+
+    /** Parses a single BoardDTO (create/rename responses). */
+    fun parseBoard(body: String): BoardInfo {
+        val o = JSONObject(body)
+        val id = o.optString("board_id", "")
+        return BoardInfo(
+            boardId = id,
+            name = o.optString("board_name", id),
+            imageCount = o.optInt("image_count", 0),
+            videoCount = o.optInt("video_count", 0),
+        )
+    }
+
+    /**
+     * Extracts a display name from the /workflow response, whose `workflow` field is a
+     * stringified JSON document (InvokeAI stores it that way); null when absent/unparseable.
+     */
+    fun parseWorkflowName(body: String): String? {
+        val root = JSONObject(body)
+        val workflowRaw = if (root.has("workflow") && !root.isNull("workflow")) root.optString("workflow") else return null
+        if (workflowRaw.isBlank()) return null
+        val workflow = runCatching { JSONObject(workflowRaw) }.getOrNull() ?: return null
+        val name = workflow.optString("name", "").trim()
+        return name.ifBlank { null }
+    }
+
+    /**
+     * Flattens generation metadata (a dict keyed by invocation title) into display rows.
+     * Known fields are surfaced with friendly names; everything else is summarized.
+     */
+    fun parseMetadataRows(metadata: JSONObject): List<Pair<String, String>> {
+        val rows = mutableListOf<Pair<String, String>>()
+        val keys = metadata.keys()
+        while (keys.hasNext()) {
+            val sectionKey = keys.next()
+            val section = metadata.optJSONObject(sectionKey) ?: continue
+            fun add(label: String, key: String, transform: (Any) -> String = { it.toString() }) {
+                if (!section.has(key) || section.isNull(key)) return
+                val raw = section.get(key)
+                val value = transform(raw)
+                if (value.isNotBlank()) rows.add(label to value)
+            }
+            add("Model", "model") { raw ->
+                (raw as? JSONObject)?.optString("name")?.takeIf { it.isNotBlank() } ?: ""
+            }
+            add("Prompt", "positive_prompt")
+            add("Negative prompt", "negative_prompt")
+            add("Steps", "steps") { (it as? Number)?.toString() ?: it.toString() }
+            add("CFG scale", "cfg_scale") { (it as? Number)?.toString() ?: it.toString() }
+            add("Scheduler", "scheduler")
+            add("Seed", "seed") { (it as? Number)?.toString() ?: it.toString() }
+            add("Width", "width") { (it as? Number)?.toString() ?: it.toString() }
+            add("Height", "height") { (it as? Number)?.toString() ?: it.toString() }
+        }
+        return rows.distinctBy { it.first }
     }
 }

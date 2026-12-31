@@ -222,4 +222,43 @@
     <string name="setup_username">Username or email</string>
     <string name="setup_password">Password</string>
     <string name="error_login_failed">Sign-in failed — check username and password</string>
+    <string name="login_title">Sign in to Invoke</string>
+    <string name="login_subtitle">Sign in to %1$s with the same email and password as the Invoke web page. The token is stored encrypted and sent with every request.</string>
+    <string name="login_action">Sign in</string>
+    <string name="login_dismiss">Not now</string>
+    <string name="login_success_toast">Signed in</string>
+    <string name="login_not_needed_toast">This server does not need a sign-in</string>
+
+    <!-- Gallery: boards -->
+    <string name="board_pick_title">Boards</string>
+    <string name="board_all">All images</string>
+    <string name="board_none">No board (uncategorized)</string>
+    <string name="board_chip">Board: %1$s</string>
+    <string name="board_name_label">Board name</string>
+    <string name="board_create_action">New board</string>
+    <string name="board_move_title">Move selection to board</string>
+    <string name="board_move_none">No board (remove)</string>
+    <string name="board_created_toast">Board \"%1$s\" created</string>
+    <string name="board_renamed_toast">Board renamed</string>
+
+    <!-- Gallery: selection and viewer actions -->
+    <string name="gallery_selected_count">%1$s selected</string>
+    <string name="action_move">Move</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_rename">Rename</string>
+    <string name="gallery_sort">Sort</string>
+    <string name="gallery_sort_newest">Newest first</string>
+    <string name="gallery_sort_oldest">Oldest first</string>
+    <string name="gallery_delete_confirm_title">Delete selection?</string>
+    <string name="gallery_delete_confirm_text">%1$s item(s) will be permanently deleted from the server.</string>
+    <string name="gallery_deleted_toast">Deleted %1$s item(s)</string>
+    <string name="gallery_moved_toast">Moved %1$s item(s)</string>
+    <string name="gallery_moved_videos_skipped">Moved the images; %1$s video(s) skipped — this server\'s API can only copy videos between boards, not move them</string>
+    <string name="gallery_upload">Upload from phone</string>
+    <string name="gallery_uploading">Uploading…</string>
+    <string name="gallery_upload_needs_signin">Sign in required to upload</string>
+    <string name="viewer_page_indicator">%1$s of %2$s</string>
+    <string name="details_title">Generation details</string>
+    <string name="details_workflow">Workflow: %1$s</string>
+    <string name="details_empty">No generation details stored for this item.</string>
 </resources>

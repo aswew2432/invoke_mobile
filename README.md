@@ -49,7 +49,7 @@ REST API (no web page rendering — fast, touch-first, works while the web page 
 | Tab | What it does | Server API it uses |
 | --- | --- | --- |
 | **Home** | Dashboard: server status, live queue summary (running / pending / completed / failed), recent outputs strip, quick actions into every Invoke tool | `GET /api/v1/queue/default/status`, `GET /api/v1/gallery/items/`, `GET /api/v2/models/` |
-| **Gallery** | Your library as a native grid: infinite scroll, Images/Videos/Starred filters, search, full-screen viewer with **Save** (Pictures/Invoke, Movies/Invoke), **Share** and **Star**; videos play in the app | `GET /api/v1/gallery/items/` (+ `star` / `unstar`) |
+| **Gallery** | Your library as a native grid: infinite scroll, **pull to refresh**, Images/Videos/Starred filters, **search and sorting**, **boards** (choose, create, rename, move images into them), **multi-select** (long-press) with star / move / delete / save / share, **upload from your phone** via the photo picker, and a full-screen viewer with **swipe, pinch zoom, video playback and generation details** (model, steps, CFG, seed, prompt…) fetched from the image's metadata + workflow | `GET /api/v1/gallery/items/`, `GET/POST/PATCH /api/v1/boards/`, `POST /api/v1/board_images/batch`, `POST /api/v1/images/delete`, `POST /api/v1/videos/delete`, `star`/`unstar` (images + videos), `/images/i/{n}/metadata`, `/images/i/{n}/workflow` |
 | **Queue** | Live queue list, auto-refreshing: cancel an item, clear the queue, pause/resume the processor | `GET /api/v1/queue/default/list_all`, `…/status`, `PUT …/cancel`, `…/clear`, `…/processor/pause\|resume` |
 | **Invoke UI** | The **complete Invoke web page** — Canvas, workflow editor, models manager, everything, exactly as in the browser | full WebView |
 
@@ -57,8 +57,10 @@ Quick actions on Home (Generate, Canvas, Upscale, Video, Workflows, Models) jump
 at exactly that tool — the app "hooks" into the page without ever losing a feature it has.
 
 **Login:** single-user servers (the common self-hosted setup) need nothing. If your server runs in
-multiuser mode, fill in the optional username/password in the server form — they are stored
-encrypted and the app signs in automatically to get an API token.
+multiuser mode, the app opens its own **sign-in screen** (also reachable from the gallery's menu):
+enter the same email and password as the Invoke web page — the token is stored encrypted and sent
+with every API request and image load. Credentials saved in the server form are used to sign in
+automatically on connect.
 
 **Honest note:** the Canvas and the node/workflow editor remain web-powered inside the app. They are
 desktop-class tools; a native rewrite would fake them, so instead the real page stays one tap away.

@@ -223,4 +223,43 @@
     <string name="setup_username">اسم المستخدم أو البريد الإلكتروني</string>
     <string name="setup_password">كلمة المرور</string>
     <string name="error_login_failed">فشل تسجيل الدخول — تحقق من اسم المستخدم وكلمة المرور</string>
+    <string name="login_title">تسجيل الدخول إلى Invoke</string>
+    <string name="login_subtitle">سجّل الدخول إلى %1$s بنفس البريد وكلمة المرور المستخدمة في واجهة Invoke على الويب. يُحفظ الرمز مشفرًا ويُرسل مع كل طلب.</string>
+    <string name="login_action">تسجيل الدخول</string>
+    <string name="login_dismiss">ليس الآن</string>
+    <string name="login_success_toast">تم تسجيل الدخول</string>
+    <string name="login_not_needed_toast">هذا الخادم لا يحتاج إلى تسجيل دخول</string>
+
+    <!-- Gallery: boards -->
+    <string name="board_pick_title">اللوحات</string>
+    <string name="board_all">كل الصور</string>
+    <string name="board_none">بدون لوحة (غير مصنّف)</string>
+    <string name="board_chip">اللوحة: %1$s</string>
+    <string name="board_name_label">اسم اللوحة</string>
+    <string name="board_create_action">لوحة جديدة</string>
+    <string name="board_move_title">نقل التحديد إلى لوحة</string>
+    <string name="board_move_none">بدون لوحة (إزالة)</string>
+    <string name="board_created_toast">أُنشئت اللوحة \"%1$s\"</string>
+    <string name="board_renamed_toast">أُعيدت تسمية اللوحة</string>
+
+    <!-- Gallery: selection and viewer actions -->
+    <string name="gallery_selected_count">تحديد %1$s</string>
+    <string name="action_move">نقل</string>
+    <string name="action_delete">حذف</string>
+    <string name="action_rename">إعادة تسمية</string>
+    <string name="gallery_sort">ترتيب</string>
+    <string name="gallery_sort_newest">الأحدث أولاً</string>
+    <string name="gallery_sort_oldest">الأقدم أولاً</string>
+    <string name="gallery_delete_confirm_title">حذف التحديد؟</string>
+    <string name="gallery_delete_confirm_text">سيتم حذف %1$s عنصر(أعلام) نهائيًا من الخادم.</string>
+    <string name="gallery_deleted_toast">حُذف %1$s عنصر(أعلام)</string>
+    <string name="gallery_moved_toast">نُقل %1$s عنصر(أعلام)</string>
+    <string name="gallery_moved_videos_skipped">نُقلت الصور؛ تم تخطي %1$s فيديو — واجهة برمجة هذا الخادم تدعم نسخ الفيديوهات بين اللوحات فقط وليس نقلها</string>
+    <string name="gallery_upload">رفع من الهاتف</string>
+    <string name="gallery_uploading">جارٍ الرفع…</string>
+    <string name="gallery_upload_needs_signin">يلزم تسجيل الدخول للرفع</string>
+    <string name="viewer_page_indicator">%1$s من %2$s</string>
+    <string name="details_title">تفاصيل التوليد</string>
+    <string name="details_workflow">سير العمل: %1$s</string>
+    <string name="details_empty">لا توجد تفاصيل توليد محفوظة لهذا العنصر.</string>
 </resources>
