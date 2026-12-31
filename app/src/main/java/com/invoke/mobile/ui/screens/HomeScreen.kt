@@ -90,23 +90,6 @@ private val drawerShortcuts = listOf(
     Shortcut(R.string.nav_queue, "#/app", Icons.Filled.ReceiptLong),
 )
 
-private val bottomBarShortcuts = listOf(
-    Shortcut(R.string.nav_generate, "#/app?intent=generate", Icons.Filled.AutoAwesome),
-    Shortcut(R.string.nav_canvas, "#/app?intent=canvas", Icons.Filled.Brush),
-    Shortcut(R.string.nav_gallery, "#/", Icons.Filled.PhotoLibrary),
-    Shortcut(R.string.nav_upscale, "#/app?intent=upscale", Icons.Filled.PhotoSizeSelectLarge),
-    Shortcut(R.string.nav_video, "#/app?intent=video", Icons.Filled.Movie),
-)
-
-private fun selectedShortcutIndex(hash: String, list: List<Shortcut>): Int? {
-    // Longest matching hash first so "#/app?intent=canvas" wins over "#/app".
-    val ordered = list.withIndex().sortedByDescending { it.value.hash.length }
-    for ((index, shortcut) in ordered) {
-        if (hash.startsWith(shortcut.hash)) return index
-    }
-    return null
-}
-
 /**
  * Main app screen: full-screen WebView with top bar, drawer, bottom bar (phone) or no bar on
  * tablets (Invoke gets the full width), progress bar, offline/error overlays and fullscreen mode.
@@ -123,6 +106,7 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenServers: () -> Unit,
     fileChooserHolder: FileChooserHolder,
+    tabActive: Boolean = true,
 ) {
     val context = LocalContext.current
     val uiSettings by viewModel.uiSettings.collectAsState()
@@ -296,22 +280,7 @@ fun HomeScreen(
                     )
                 }
             },
-            bottomBar = {
-                if (!fullscreen && windowSizeClass.widthSizeClass == WindowWidthSizeClass.Compact) {
-                    NavigationBar {
-                        bottomBarShortcuts.forEach { shortcut ->
-                            NavigationBarItem(
-                                selected = selectedShortcutIndex(currentHash, bottomBarShortcuts) ==
-                                    bottomBarShortcuts.indexOf(shortcut),
-                                onClick = { viewModel.navigateToHash(shortcut.hash) },
-                                icon = { Icon(shortcut.icon, contentDescription = stringResource(shortcut.labelRes)) },
-                                label = { Text(stringResource(shortcut.labelRes)) },
-                            )
-                        }
-                    }
-                }
-            },
-        ) { padding ->
+            ) { padding ->
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -413,11 +382,12 @@ fun HomeScreen(
         }
     }
 
-    // Back button: navigate web history before exiting the app.
-    BackHandler(enabled = canGoBack) {
+    // Back button: navigate web history before exiting the app — but only while this
+    // screen is the visible tab; on native tabs the back button falls through to the system.
+    BackHandler(enabled = tabActive && canGoBack) {
         webViewRef?.goBack()
     }
-    BackHandler(enabled = fullscreen && !canGoBack) {
+    BackHandler(enabled = tabActive && fullscreen && !canGoBack) {
         onFullScreenChanged(false)
     }
 }

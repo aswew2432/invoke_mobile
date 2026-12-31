@@ -10,10 +10,25 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PhotoLibrary
+import androidx.compose.material.icons.filled.Public
+import androidx.compose.material.icons.filled.ReceiptLong
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Text
 import androidx.compose.material3.windowsizeclass.ExperimentalMaterial3WindowSizeClassApi
 import androidx.compose.material3.windowsizeclass.WindowSizeClass
+import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.material3.windowsizeclass.calculateWindowSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -23,6 +38,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.ui.platform.LocalContext
@@ -32,6 +49,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.invoke.mobile.ui.AppTab
 import com.invoke.mobile.ui.ConnectionUi
 import com.invoke.mobile.ui.InvokeViewModel
 import com.invoke.mobile.ui.ToastEvent
@@ -39,11 +57,21 @@ import com.invoke.mobile.ui.components.FileChooserHolder
 import com.invoke.mobile.ui.components.FileChooserResult
 import com.invoke.mobile.ui.i18n.applyAppLocale
 import com.invoke.mobile.ui.i18n.isRtlLanguage
+import com.invoke.mobile.ui.screens.GalleryScreen
 import com.invoke.mobile.ui.screens.HomeScreen
 import com.invoke.mobile.ui.screens.LockScreen
+import com.invoke.mobile.ui.screens.NativeDashboardScreen
+import com.invoke.mobile.ui.screens.QueueScreen
 import com.invoke.mobile.ui.screens.SettingsScreen
 import com.invoke.mobile.ui.screens.SetupScreen
 import com.invoke.mobile.ui.theme.InvokeTheme
+
+private val appTabs = listOf(
+    Triple(AppTab.HOME, Icons.Filled.Home, R.string.nav_home),
+    Triple(AppTab.GALLERY, Icons.Filled.PhotoLibrary, R.string.nav_gallery),
+    Triple(AppTab.QUEUE, Icons.Filled.ReceiptLong, R.string.nav_queue),
+    Triple(AppTab.WEBUI, Icons.Filled.Public, R.string.nav_webui),
+)
 
 class MainActivity : FragmentActivity() {
 
@@ -143,16 +171,73 @@ class MainActivity : FragmentActivity() {
 
                 Box(modifier = Modifier.fillMaxSize()) {
                     if (activeProfile != null) {
-                        HomeScreen(
-                            activity = this@MainActivity,
-                            viewModel = viewModel,
-                            windowSizeClass = windowSizeClass,
-                            fullscreen = fullscreen,
-                            onFullScreenChanged = { fullscreen = it },
-                            onOpenSettings = { settingsOpen = true },
-                            onOpenServers = { serversOpen = true },
-                            fileChooserHolder = fileChooserHolder,
-                        )
+                        val appTab by viewModel.appTab.collectAsStateWithLifecycle()
+                        val expanded = windowSizeClass.widthSizeClass == WindowWidthSizeClass.Expanded
+                        Column(modifier = Modifier.fillMaxSize()) {
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth(),
+                            ) {
+                                if (expanded && !fullscreen) {
+                                    NavigationRail {
+                                        appTabs.forEach { (tab, icon, labelRes) ->
+                                            NavigationRailItem(
+                                                selected = appTab == tab,
+                                                onClick = { viewModel.setAppTab(tab) },
+                                                icon = { Icon(icon, contentDescription = stringResource(labelRes)) },
+                                                label = { Text(stringResource(labelRes)) },
+                                            )
+                                        }
+                                    }
+                                }
+                                Box(modifier = Modifier.weight(1f)) {
+                                    // The WebView stays composed so the page (and its sign-in)
+                                    // survive tab switches; it is simply hidden under native tabs.
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .alpha(if (appTab == AppTab.WEBUI) 1f else 0f),
+                                    ) {
+                                        HomeScreen(
+                                            activity = this@MainActivity,
+                                            viewModel = viewModel,
+                                            windowSizeClass = windowSizeClass,
+                                            fullscreen = fullscreen,
+                                            onFullScreenChanged = { fullscreen = it },
+                                            onOpenSettings = { settingsOpen = true },
+                                            onOpenServers = { serversOpen = true },
+                                            fileChooserHolder = fileChooserHolder,
+                                            tabActive = appTab == AppTab.WEBUI,
+                                        )
+                                    }
+                                    if (appTab == AppTab.HOME) {
+                                        NativeDashboardScreen(
+                                            viewModel = viewModel,
+                                            onOpenSettings = { settingsOpen = true },
+                                        )
+                                    }
+                                    if (appTab == AppTab.GALLERY) {
+                                        GalleryScreen(viewModel)
+                                    }
+                                    if (appTab == AppTab.QUEUE) {
+                                        QueueScreen(viewModel)
+                                    }
+                                }
+                            }
+                            if (!expanded && !fullscreen) {
+                                NavigationBar {
+                                    appTabs.forEach { (tab, icon, labelRes) ->
+                                        NavigationBarItem(
+                                            selected = appTab == tab,
+                                            onClick = { viewModel.setAppTab(tab) },
+                                            icon = { Icon(icon, contentDescription = stringResource(labelRes)) },
+                                            label = { Text(stringResource(labelRes)) },
+                                        )
+                                    }
+                                }
+                            }
+                        }
 
                         if (settingsOpen) {
                             Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
@@ -188,8 +273,8 @@ class MainActivity : FragmentActivity() {
                                     testing = connection is ConnectionUi.Testing,
                                     testResult = connection,
                                     autoSwitch = uiSettings.autoSwitch,
-                                    onAddProfile = { name, url, isTailscale ->
-                                        viewModel.addProfile(name, url, isTailscale)
+                                    onAddProfile = { name, url, isTailscale, username, password ->
+                                        viewModel.addProfile(name, url, isTailscale, username, password)
                                     },
                                     onSetActive = {
                                         viewModel.setActiveProfile(it)
@@ -209,8 +294,8 @@ class MainActivity : FragmentActivity() {
                             testing = connection is ConnectionUi.Testing,
                             testResult = connection,
                             autoSwitch = uiSettings.autoSwitch,
-                            onAddProfile = { name, url, isTailscale ->
-                                viewModel.addProfile(name, url, isTailscale)
+                            onAddProfile = { name, url, isTailscale, username, password ->
+                                viewModel.addProfile(name, url, isTailscale, username, password)
                             },
                             onSetActive = viewModel::setActiveProfile,
                             onDelete = viewModel::deleteProfile,

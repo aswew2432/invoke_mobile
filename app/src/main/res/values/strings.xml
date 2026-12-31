@@ -160,4 +160,66 @@
     <string name="common_done">Done</string>
     <string name="common_test_result_ok">InvokeAI 7 reachable</string>
     <string name="common_test_result_fail">Not reachable</string>
+
+    <!-- App shell tabs -->
+    <string name="nav_webui">Invoke UI</string>
+
+    <!-- Dashboard -->
+    <string name="home_status_online">Online</string>
+    <string name="home_status_offline">Offline</string>
+    <string name="home_no_server">No server selected</string>
+    <string name="home_queue_card_title">Generation queue</string>
+    <string name="home_quick_actions">Quick actions</string>
+    <string name="home_recent">Recent outputs</string>
+    <string name="home_recent_empty">Nothing generated yet. Open the Invoke UI and create something.</string>
+    <string name="home_models">Models</string>
+    <string name="home_models_empty">No models listed (or this server needs a login — set one in the server form).</string>
+    <string name="home_models_count">%1$s installed models</string>
+
+    <!-- Gallery -->
+    <string name="gallery_refresh">Refresh</string>
+    <string name="gallery_filter_all">All</string>
+    <string name="gallery_filter_images">Images</string>
+    <string name="gallery_filter_videos">Videos</string>
+    <string name="gallery_filter_starred">Starred</string>
+    <string name="gallery_search_hint">Search gallery…</string>
+    <string name="gallery_empty">No images yet — generate something in the Invoke UI.</string>
+    <string name="gallery_error">Could not load: %1$s</string>
+    <string name="gallery_starred_toast">Starred</string>
+    <string name="gallery_unstarred_toast">Unstarred</string>
+
+    <!-- Viewer -->
+    <string name="viewer_save">Save</string>
+    <string name="viewer_share">Share</string>
+    <string name="viewer_star">Star</string>
+    <string name="viewer_close">Close</string>
+    <string name="viewer_video_error">This video could not be played.</string>
+
+    <!-- Queue -->
+    <string name="queue_refresh">Refresh queue</string>
+    <string name="queue_status_pending">Pending</string>
+    <string name="queue_status_in_progress">Running</string>
+    <string name="queue_status_completed">Completed</string>
+    <string name="queue_status_failed">Failed</string>
+    <string name="queue_status_canceled">Canceled</string>
+    <string name="queue_processor_paused">Queue paused</string>
+    <string name="queue_pause">Pause queue</string>
+    <string name="queue_resume">Resume queue</string>
+    <string name="queue_clear">Clear queue</string>
+    <string name="queue_clear_confirm_title">Clear the queue?</string>
+    <string name="queue_clear_confirm_text">All pending items will be removed. The item currently generating is stopped.</string>
+    <string name="queue_clear_ok">Clear</string>
+    <string name="queue_cancel">Cancel</string>
+    <string name="queue_empty">The queue is empty.</string>
+    <string name="queue_item_label">Item #%1$s</string>
+    <string name="queue_batch_label">Batch %1$s</string>
+    <string name="queue_item_canceled_toast">Queue item canceled</string>
+    <string name="queue_cleared_toast">Queue cleared</string>
+
+    <!-- Optional multiuser login -->
+    <string name="setup_login_section">Login (optional)</string>
+    <string name="setup_login_helper">Only needed if your server requires sign-in (multiuser mode). Stored encrypted on this device.</string>
+    <string name="setup_username">Username or email</string>
+    <string name="setup_password">Password</string>
+    <string name="error_login_failed">Sign-in failed — check username and password</string>
 </resources>

@@ -90,6 +90,22 @@ class SecureStore(context: Context) {
         runCatching { prefs.edit().putString("$KEY_TOKEN$profileId", token).apply() }
     }
 
+    /** Optional username for multiuser servers; blank values clear the entry. */
+    fun getLoginUser(profileId: String): String? =
+        runCatching { prefs.getString("$KEY_LOGIN_USER$profileId", null) }.getOrNull()
+
+    fun getLoginPassword(profileId: String): String? =
+        runCatching { prefs.getString("$KEY_LOGIN_PASS$profileId", null) }.getOrNull()
+
+    fun setLogin(profileId: String, username: String?, password: String?) {
+        runCatching {
+            prefs.edit()
+                .putString("$KEY_LOGIN_USER$profileId", username?.takeIf { it.isNotBlank() })
+                .putString("$KEY_LOGIN_PASS$profileId", password?.takeIf { it.isNotBlank() })
+                .apply()
+        }
+    }
+
     fun activeProfile(): ServerProfile? {
         val list = profiles
         val id = activeProfileId
@@ -106,6 +122,7 @@ class SecureStore(context: Context) {
     fun delete(profileId: String) {
         profiles = profiles.filterNot { it.id == profileId }
         setToken(profileId, null)
+        setLogin(profileId, null, null)
         if (activeProfileId == profileId) activeProfileId = profiles.firstOrNull()?.id
     }
 
@@ -118,5 +135,7 @@ class SecureStore(context: Context) {
         private const val KEY_PROFILES = "profiles"
         private const val KEY_ACTIVE_ID = "active_profile_id"
         private const val KEY_TOKEN = "auth_token_"
+        private const val KEY_LOGIN_USER = "auth_user_"
+        private const val KEY_LOGIN_PASS = "auth_pass_"
     }
 }

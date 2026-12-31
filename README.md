@@ -41,6 +41,28 @@ all validate. Certificate errors are shown, never bypassed.
 
 ---
 
+## Native screens — a real app, not just a page
+
+The app has four tabs. Three are **native Android screens** that talk directly to your server's
+REST API (no web page rendering — fast, touch-first, works while the web page does something else):
+
+| Tab | What it does | Server API it uses |
+| --- | --- | --- |
+| **Home** | Dashboard: server status, live queue summary (running / pending / completed / failed), recent outputs strip, quick actions into every Invoke tool | `GET /api/v1/queue/default/status`, `GET /api/v1/gallery/items/`, `GET /api/v2/models/` |
+| **Gallery** | Your library as a native grid: infinite scroll, Images/Videos/Starred filters, search, full-screen viewer with **Save** (Pictures/Invoke, Movies/Invoke), **Share** and **Star**; videos play in the app | `GET /api/v1/gallery/items/` (+ `star` / `unstar`) |
+| **Queue** | Live queue list, auto-refreshing: cancel an item, clear the queue, pause/resume the processor | `GET /api/v1/queue/default/list_all`, `…/status`, `PUT …/cancel`, `…/clear`, `…/processor/pause\|resume` |
+| **Invoke UI** | The **complete Invoke web page** — Canvas, workflow editor, models manager, everything, exactly as in the browser | full WebView |
+
+Quick actions on Home (Generate, Canvas, Upscale, Video, Workflows, Models) jump into the web page
+at exactly that tool — the app "hooks" into the page without ever losing a feature it has.
+
+**Login:** single-user servers (the common self-hosted setup) need nothing. If your server runs in
+multiuser mode, fill in the optional username/password in the server form — they are stored
+encrypted and the app signs in automatically to get an API token.
+
+**Honest note:** the Canvas and the node/workflow editor remain web-powered inside the app. They are
+desktop-class tools; a native rewrite would fake them, so instead the real page stays one tap away.
+
 ## What the shortcuts do (mapped to Invoke 7.0.2's real routes)
 
 | Shortcut | Opens |
