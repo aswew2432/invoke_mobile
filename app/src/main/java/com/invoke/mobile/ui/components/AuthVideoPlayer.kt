@@ -41,7 +41,7 @@ fun AuthVideoPlayer(
         mp.setAudioAttributes(
             AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_MEDIA)
-                .setContentType(AudioAttributes.CONTENT_TYPE_MOVIES)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
                 .build(),
         )
         mp.isLooping = true
