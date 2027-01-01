@@ -204,14 +204,14 @@ private fun ModelPicker(state: GenerationUiState, onPick: (ModelInfo) -> Unit) {
                 modifier = Modifier.weight(1f),
             )
         }
+        // The M3 DropdownMenu scrolls its own content; a nested verticalScroll here crashes
+        // with infinite-height constraints (the model picker crash).
         DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.heightIn(max = 420.dp)) {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                state.models.forEach { model ->
-                    DropdownMenuItem(
-                        text = { Text("${model.name}  ·  ${model.base ?: model.type ?: ""}") },
-                        onClick = { onPick(model); open = false },
-                    )
-                }
+            state.models.forEach { model ->
+                DropdownMenuItem(
+                    text = { Text("${model.name}  ·  ${model.base ?: model.type ?: ""}") },
+                    onClick = { onPick(model); open = false },
+                )
             }
         }
     }
@@ -263,11 +263,10 @@ private fun PickerField(
             OutlinedButton(onClick = { if (enabled) open = true }, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
                 Text("$label:  ${display.ifBlank { stringResource(R.string.gen_none) }}", modifier = Modifier.weight(1f))
             }
+            // Same rule as ModelPicker: no nested verticalScroll inside a DropdownMenu.
             DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.heightIn(max = 380.dp)) {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    options.forEach { (id, text) ->
-                        DropdownMenuItem(text = { Text(text) }, onClick = { onPick(id); open = false })
-                    }
+                options.forEach { (id, text) ->
+                    DropdownMenuItem(text = { Text(text) }, onClick = { onPick(id); open = false })
                 }
             }
         }
